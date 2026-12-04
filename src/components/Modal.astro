@@ -1,0 +1,231 @@
+---
+// Ventana flotante: tarjeta centrada con el fondo difuminado. La usan
+// "Únete", Newsletter y Contacto. Se abre con cualquier elemento que tenga
+// data-open-modal="<id de la ventana>" y se cierra con Escape o con un clic
+// afuera (no tiene botón de cerrar).
+// Clases para lo de adentro: modal-title, modal-text, modal-form, modal-note,
+// modal-check y punto. El paso de listo va en [data-step="done"].
+interface Props {
+  id: string;
+  /** id del título de la ventana, para lectores de pantalla. */
+  labelledby: string;
+  [attr: `data-${string}`]: string;
+}
+
+const { id, labelledby, ...data } = Astro.props;
+---
+
+<dialog class="modal" id={id} aria-labelledby={labelledby} data-modal {...data}>
+  <div class="modal-card">
+    <slot />
+  </div>
+</dialog>
+
+<script>
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  const open = (dialog: HTMLDialogElement) => {
+    dialog.classList.remove("is-closing");
+    dialog.showModal();
+  };
+
+  // Cierra con una animación corta (salvo con movimiento reducido).
+  const close = async (dialog: HTMLDialogElement) => {
+    if (!dialog.open || dialog.classList.contains("is-closing")) return;
+    if (!reduceMotion.matches) {
+      dialog.classList.add("is-closing");
+      const finished = Promise.all(
+        dialog.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})),
+      );
+      // Tope por si el navegador pausa las animaciones (pestaña en segundo plano).
+      await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 300))]);
+      dialog.classList.remove("is-closing");
+    }
+    dialog.close();
+  };
+
+  document.querySelectorAll<HTMLDialogElement>("dialog[data-modal]").forEach((dialog) => {
+    // Con la ventana abierta la página de atrás no se mueve, pero la barra de
+    // scroll sigue a la vista: así el ancho de la página no cambia al abrir y
+    // cerrar (esconderla con overflow: hidden corría todo unos píxeles).
+    // La rueda o el dedo sobre el fondo o la tarjeta no hacen nada, salvo que
+    // la ventana misma tenga scroll (pantallas bajas). Con dos dedos (zoom) sí.
+    const blockPageScroll = (event: WheelEvent | TouchEvent) => {
+      if ("touches" in event && event.touches.length > 1) return;
+      if (dialog.scrollHeight <= dialog.clientHeight) event.preventDefault();
+    };
+    dialog.addEventListener("wheel", blockPageScroll, { passive: false });
+    dialog.addEventListener("touchmove", blockPageScroll, { passive: false });
+
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close(dialog);
+    });
+
+    // Clic afuera de la tarjeta (en el fondo difuminado) cierra. Se exige que el
+    // clic empiece y termine afuera, para no cerrar al seleccionar texto.
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (event) => {
+      pressedOutside = event.target === dialog;
+    });
+    dialog.addEventListener("click", (event) => {
+      if (pressedOutside && event.target === dialog) close(dialog);
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-open-modal]").forEach((trigger) =>
+    trigger.addEventListener("click", (event) => {
+      const dialog = document.getElementById(trigger.dataset.openModal ?? "");
+      if (!(dialog instanceof HTMLDialogElement)) return;
+      event.preventDefault();
+      open(dialog);
+    }),
+  );
+</script>
+
+<style>
+  .modal {
+    width: min(680px, calc(100% - 32px));
+    max-width: none;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: color-mix(in oklab, var(--fg) 6%, var(--bg));
+    color: var(--fg);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
+    /* Si en una pantalla baja la ventana tiene scroll, al llegar al final no
+       arrastra a la página de atrás. */
+    overscroll-behavior: contain;
+  }
+
+  /* Todo lo de afuera queda difuminado y oscurecido. */
+  .modal::backdrop {
+    background: rgb(20 20 20 / 0.5);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .modal-card {
+    position: relative;
+    padding: 88px 72px 56px;
+    text-align: center;
+  }
+
+  .modal :global(.modal-title) {
+    margin: 0;
+    color: var(--azul);
+    font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.4rem);
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+
+  .modal :global(.modal-title:focus) {
+    outline: none;
+  }
+
+  .modal :global(.punto) {
+    color: var(--lima);
+  }
+
+  .modal :global(.modal-text) {
+    max-width: 38ch;
+    margin: 20px auto 0;
+    font-size: 1.1rem;
+    color: var(--muted);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  /* Campo del correo más angosto que la tarjeta, centrado. */
+  .modal :global(.modal-form) {
+    max-width: 420px;
+    margin: 44px auto 0;
+  }
+
+  .modal :global(.modal-note) {
+    margin: 14px 0 0;
+    color: color-mix(in oklab, var(--fg) 45%, var(--bg));
+    font-size: 0.8rem;
+  }
+
+  .modal :global(.modal-check) {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+  }
+
+  .modal :global(.modal-check svg) {
+    width: 30px;
+    height: 30px;
+  }
+
+  .modal :global([data-step="done"]) {
+    padding-bottom: 22px;
+  }
+
+  @media (max-width: 480px) {
+    .modal-card {
+      padding: 44px 22px 24px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .modal[open] {
+      animation: modal-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal[open]::backdrop {
+      animation: backdrop-in 0.3s ease-out;
+    }
+
+    .modal.is-closing {
+      animation: modal-out 0.18s ease-in forwards;
+    }
+
+    .modal.is-closing::backdrop {
+      animation: backdrop-out 0.18s ease-in forwards;
+    }
+
+    .modal :global([data-step="done"]:not([hidden]) .modal-check) {
+      animation: check-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+  }
+
+  @keyframes modal-in {
+    from {
+      opacity: 0;
+      filter: blur(4px);
+      transform: translateY(16px) scale(0.95);
+    }
+  }
+
+  @keyframes modal-out {
+    to {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+  }
+
+  @keyframes backdrop-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes backdrop-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes check-pop {
+    from {
+      transform: scale(0);
+    }
+  }
+</style>

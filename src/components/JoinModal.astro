@@ -1,0 +1,91 @@
+---
+// Ventana para sumarse al newsletter antes de entrar al Discord.
+// Se abre con data-open-modal="join-modal". El campo del correo está en
+// EmailForm y la ventana en sí (abrir, cerrar, estilo) en Modal.
+import EmailForm from "./EmailForm.astro";
+import Modal from "./Modal.astro";
+import { DISCORD_URL, hasDiscord } from "../lib/discord";
+---
+
+<Modal
+  id="join-modal"
+  labelledby="join-title"
+  data-has-discord={String(hasDiscord)}
+  data-discord-url={DISCORD_URL}
+>
+  <div data-step="form">
+    <h2 class="modal-title" id="join-title">Únete al newsletter<span class="punto">.</span></h2>
+    <p class="modal-text">
+      Recibe novedades, recursos y proyectos de la comunidad. Después entras directo a Discord.
+    </p>
+
+    <div class="modal-form">
+      <EmailForm id="join-email" submitLabel="Unirme y entrar a Discord" />
+    </div>
+
+    <p class="modal-note">Sin spam. Te das de baja cuando quieras.</p>
+    <a class="modal-skip" href={DISCORD_URL}>Saltar e ir a Discord</a>
+  </div>
+
+  <div data-step="done" hidden>
+    <div class="modal-check" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </div>
+    <h2 class="modal-title" tabindex="-1" data-done-title>¡Ya estás dentro<span class="punto">!</span></h2>
+    <p class="modal-text" data-done-text></p>
+  </div>
+</Modal>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>("#join-modal");
+
+  if (dialog) {
+    const discordUrl = dialog.dataset.discordUrl ?? "#";
+    const hasDiscord = dialog.dataset.hasDiscord === "true";
+    const form = dialog.querySelector("form")!;
+    const stepForm = dialog.querySelector<HTMLElement>('[data-step="form"]')!;
+    const stepDone = dialog.querySelector<HTMLElement>('[data-step="done"]')!;
+    const doneTitle = dialog.querySelector<HTMLElement>("[data-done-title]")!;
+    const doneText = dialog.querySelector<HTMLElement>("[data-done-text]")!;
+
+    // El formulario valida y envía el correo (EmailForm); acá solo se muestra
+    // el paso de listo y se va a Discord.
+    form.addEventListener("subscribed", () => {
+      stepForm.hidden = true;
+      stepDone.hidden = false;
+      doneTitle.focus();
+      if (hasDiscord) {
+        doneText.textContent = "Te llevamos a Discord…";
+        setTimeout(() => location.assign(discordUrl), 1500);
+      } else {
+        doneText.textContent = "El Discord abre muy pronto. Te avisamos por correo.";
+      }
+    });
+  }
+</script>
+
+<style>
+  /* Saltar: chiquito y discreto, para que la opción principal sea el newsletter. */
+  .modal-skip {
+    display: inline-block;
+    margin-top: 14px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: color-mix(in oklab, var(--fg) 45%, var(--bg));
+    font-size: 0.75rem;
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .modal-skip:hover {
+    color: var(--muted);
+    text-decoration: underline;
+  }
+
+  .modal-skip:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+</style>

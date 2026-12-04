@@ -1,0 +1,296 @@
+---
+// Ficha grande de una app, al estilo del App Store: ícono, nombre, subtítulo y
+// botón "Visitar", y debajo tres capturas. Es una "diapositiva" del carrusel de
+// apps de la portada (lo mueve el script de la página al scrollear).
+// Si la app está en desarrollo, el botón dice "Próximamente" y las capturas
+// van desenfocadas.
+import type { App } from "../data/apps";
+
+interface Props {
+  app: App;
+  /** Posición en el carrusel (0, 1, 2…) y cuántas hay, para lectores de pantalla. */
+  index: number;
+  total: number;
+}
+
+const { app, index, total } = Astro.props;
+const soon = app.comingSoon || !app.href;
+---
+
+<article
+  class="listing"
+  data-slide
+  aria-roledescription="diapositiva"
+  aria-label={`${app.name} (${index + 1} de ${total})`}
+>
+  <div class="listing-inner">
+    <div class="listing-head">
+      <img class="listing-icon" src={app.icon} alt="" width="112" height="112" />
+      <div class="listing-info">
+        <h2 class="listing-name">{app.name}</h2>
+        <p class="listing-sub">{app.subtitle}</p>
+      </div>
+      {
+        soon ? (
+          <span class="listing-get is-soon">Próximamente</span>
+        ) : (
+          <a
+            class="listing-get"
+            href={app.href}
+            target="_blank"
+            rel="noopener"
+            aria-label={`Visitar la web de ${app.name}`}
+          >
+            Visitar
+          </a>
+        )
+      }
+    </div>
+
+    <div class="listing-shots">
+      {
+        soon
+          ? [1, 2, 3].map((n) => (
+              <div
+                class="shot is-dev"
+                style={`--c1:${app.colors[0]};--c2:${app.colors[1]}`}
+                role="img"
+                aria-label={`Captura ${n} de ${app.name}: en desarrollo`}
+              >
+                {/* Pantalla de mentira (título, ícono y tarjetas), desenfocada. */}
+                <div class="shot-blur" aria-hidden="true">
+                  <span class="fake-title" />
+                  <img src={app.icon} alt="" width="64" height="64" />
+                  <span class="fake-card" />
+                  <span class="fake-card" />
+                </div>
+                <span class="shot-label">En desarrollo</span>
+              </div>
+            ))
+          : app.shots.map((src, i) => (
+              <img
+                class="shot"
+                src={src}
+                alt={`Captura ${i + 1} de ${app.name} en el App Store`}
+                width="600"
+                height="1304"
+                decoding="async"
+              />
+            ))
+      }
+    </div>
+  </div>
+</article>
+
+<style>
+  /* Medidas: el ancho de cada captura sale de lo que entra a lo ancho (tres
+     y dos espacios) y a lo alto (la pantalla menos la fila del nombre y los
+     márgenes, --chrome). La ficha entera mide lo mismo que las tres capturas. */
+  .listing {
+    --gap: clamp(10px, 1.6vw, 24px);
+    --pad: max(16px, 5vw);
+    --chrome: 330px;
+    --shot-w: min(
+      calc((100vw - 2 * var(--pad) - 2 * var(--gap)) / 3),
+      calc((100svh - var(--chrome)) * 600 / 1304),
+      300px
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Arriba deja lugar para los botones fijos (flecha y "Únete"). */
+    padding: 96px var(--pad) 32px;
+  }
+
+  /* --d (0 a 1) lo pone el script: qué tan lejos del centro está la ficha.
+     Las que se van o llegan se ven un poco más chicas y apagadas. */
+  .listing-inner {
+    width: calc(3 * var(--shot-w) + 2 * var(--gap));
+    max-width: 100%;
+    opacity: calc(1 - var(--d, 0) * 0.75);
+    scale: calc(1 - var(--d, 0) * 0.12);
+  }
+
+  .listing-head {
+    display: flex;
+    align-items: center;
+    gap: clamp(14px, 1.6vw, 22px);
+  }
+
+  .listing-icon {
+    flex: none;
+    width: clamp(64px, 40px + 5vw, 112px);
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 24%;
+  }
+
+  .listing-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .listing-name {
+    margin: 0;
+    color: var(--fg);
+    font-size: clamp(1.75rem, 1rem + 2.6vw, 3.25rem);
+    line-height: 1.05;
+  }
+
+  /* Como en el App Store: una línea corta; si no entra, hasta dos. */
+  .listing-sub {
+    display: -webkit-box;
+    margin: 4px 0 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: clamp(0.95rem, 0.85rem + 0.45vw, 1.25rem);
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* "Visitar": pastilla lima como el resto de los botones de la web. */
+  .listing-get {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    height: 48px;
+    padding: 0 28px;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-size: 1.05rem;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  a.listing-get:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  @media (hover: hover) {
+    a.listing-get:hover {
+      transform: scale(0.95);
+    }
+  }
+
+  a.listing-get:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  a.listing-get:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  /* "Próximamente": la misma pastilla, apagada y sin acción. */
+  .listing-get.is-soon {
+    padding: 0 22px;
+    background: color-mix(in oklab, var(--lima) 14%, transparent);
+    color: var(--lima);
+    font-size: 0.95rem;
+    cursor: default;
+  }
+
+  /* Tres capturas verticales una al lado de la otra, como en el App Store. */
+  .listing-shots {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    margin-top: clamp(20px, 4svh, 40px);
+  }
+
+  .shot {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 600 / 1304;
+    border-radius: clamp(14px, 1.8vw, 28px);
+    background: var(--surface);
+    object-fit: cover;
+  }
+
+  /* En desarrollo: una pantalla de mentira con los colores del ícono, bien
+     desenfocada, y encima la etiqueta. */
+  .shot.is-dev {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .shot-blur {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10%;
+    padding: 18% 14%;
+    background: linear-gradient(160deg, var(--c1), var(--c2));
+    filter: blur(18px);
+    /* Agrandada para que el desenfoque no deje los bordes transparentes. */
+    scale: 1.15;
+  }
+
+  .fake-title {
+    width: 80%;
+    height: 9%;
+    border-radius: 999px;
+    background: rgb(35 35 35 / 0.55);
+  }
+
+  .shot-blur img {
+    width: 52%;
+    height: auto;
+    border-radius: 24%;
+  }
+
+  .fake-card {
+    width: 100%;
+    height: 12%;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.7);
+  }
+
+  .shot-label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgb(35 35 35 / 0.72);
+    color: var(--blanco);
+    font-size: clamp(0.7rem, 0.6rem + 0.4vw, 0.95rem);
+    font-weight: 700;
+    white-space: nowrap;
+    translate: -50% -50%;
+    backdrop-filter: blur(6px);
+  }
+
+  @media (max-width: 600px) {
+    .listing {
+      --chrome: 250px;
+    }
+
+    .listing-get {
+      height: 40px;
+      padding: 0 18px;
+      font-size: 0.95rem;
+    }
+
+    .listing-get.is-soon {
+      padding: 0 14px;
+      font-size: 0.8rem;
+    }
+
+    .shot-label {
+      padding: 4px 8px;
+    }
+  }
+</style>

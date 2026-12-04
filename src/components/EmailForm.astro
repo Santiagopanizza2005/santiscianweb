@@ -1,0 +1,153 @@
+---
+// Correo + botón redondo para sumarse al newsletter. Lo usan las ventanas
+// "Únete" y Newsletter. Si sale bien, el <form> avisa con el evento
+// "subscribed" y cada una muestra su mensaje de listo.
+// Íconos: Material Symbols de Google (Rounded, grosor 700).
+import Field from "./Field.astro";
+
+interface Props {
+  /** id del campo: tiene que ser único en la página. */
+  id: string;
+  /** Qué hace el botón, para lectores de pantalla. */
+  submitLabel: string;
+}
+
+const { id, submitLabel } = Astro.props;
+const errorId = `${id}-error`;
+---
+
+<form class="email-form" novalidate data-email-form>
+  <div class="email-row">
+    <Field
+      id={id}
+      name="email"
+      type="email"
+      autocomplete="email"
+      label="Tu correo electrónico"
+      describedby={errorId}
+    />
+    <button class="email-submit" type="submit" aria-label={submitLabel}>
+      <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+        <path
+          fill="currentColor"
+          d="M472-480 332-620q-18-18-18-44t18-44q18-18 44-18t44 18l183 183q9 9 14 21t5 24q0 12-5 24t-14 21L420-252q-18 18-44 18t-44-18q-18-18-18-44t18-44l140-140Z"
+        ></path>
+      </svg>
+    </button>
+  </div>
+  <p class="email-error" id={errorId} role="alert" hidden></p>
+</form>
+
+<script>
+  import { subscribe } from "../lib/forms";
+
+  document.querySelectorAll<HTMLFormElement>("[data-email-form]").forEach((form) => {
+    const input = form.querySelector("input")!;
+    const error = form.querySelector<HTMLElement>(".email-error")!;
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+    const setError = (message: string) => {
+      error.textContent = message;
+      error.hidden = !message;
+      input.setAttribute("aria-invalid", String(Boolean(message)));
+    };
+
+    input.addEventListener("input", () => {
+      if (!error.hidden) setError("");
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = input.value.trim();
+      if (!email || !input.checkValidity()) {
+        setError("Escribe un correo válido.");
+        input.focus();
+        return;
+      }
+
+      setError("");
+      submit.disabled = true;
+      submit.setAttribute("aria-busy", "true");
+      try {
+        await subscribe(email);
+        form.dispatchEvent(new CustomEvent("subscribed", { detail: { email } }));
+      } catch {
+        setError("No pudimos sumarte. Inténtalo de nuevo.");
+      } finally {
+        submit.disabled = false;
+        submit.removeAttribute("aria-busy");
+      }
+    });
+  });
+</script>
+
+<style>
+  .email-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Campo + botón en la misma fila, a la misma altura. */
+  .email-row {
+    --field-h: 56px;
+    display: flex;
+    gap: 10px;
+  }
+
+  .email-error {
+    margin: 0;
+    padding-left: 23px;
+    color: var(--rojo);
+    font-size: 0.85rem;
+    text-align: left;
+  }
+
+  /* Botón de enviar: círculo lima con la punta de una flecha. */
+  .email-submit {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--field-h);
+    height: var(--field-h);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .email-submit svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .email-submit:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  @media (hover: hover) {
+    .email-submit:hover {
+      transform: scale(0.95);
+    }
+  }
+
+  .email-submit:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .email-submit:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+
+  .email-submit:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+</style>

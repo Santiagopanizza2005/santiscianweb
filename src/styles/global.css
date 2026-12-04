@@ -1,0 +1,106 @@
+/* Identidad tomada del manual de marca de Studio Ublyo (marca/manual-de-marca.html). */
+
+@font-face {
+  font-family: "Titan One";
+  src: url("/fonts/TitanOne-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Paleta de marca: blanco 60 %, negro 20 %, azul y lima como acentos. */
+  --blanco: #f7f6f1;
+  --negro: #232323;
+  --azul: #88a7f2;
+  --lima: #ddf38a;
+  /* Verde oscuro del mismo tono que el lima: texto sobre lima (contraste 6.2:1). */
+  --verde-oscuro: #4c5a16;
+  /* Azul oscuro del mismo tono que el azul: texto sobre azul (contraste 6.1:1). */
+  --azul-oscuro: #15265a;
+  /* Rojo para cerrar y errores (contraste ~4.6:1 sobre el fondo oscuro). */
+  --rojo: #ff6b6b;
+
+  /* Tokens de uso: web en fondo negro, texto en el blanco de marca. */
+  --bg: var(--negro);
+  --fg: var(--blanco);
+  --surface: color-mix(in oklab, var(--fg) 5%, var(--bg));
+  --muted: color-mix(in oklab, var(--fg) 64%, var(--bg));
+  --line: color-mix(in oklab, var(--fg) 14%, var(--bg));
+
+  /* Tipografía: Titan One para títulos, Inter para texto. */
+  --f-fun: "Titan One", "Arial Black", system-ui, sans-serif;
+  --f-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--f-text);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--f-fun);
+  font-weight: 400;
+  line-height: 1;
+}
+
+/* Barra de scroll: sin el carril de fondo, solo la pastilla suelta.
+   Chrome y Safari usan ::-webkit-scrollbar; Firefox, scrollbar-color. */
+::-webkit-scrollbar {
+  width: 13px;
+  height: 13px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* El borde transparente la separa del borde: se ven 7px de pastilla. */
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--fg) 28%, transparent);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--fg) 45%, transparent);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--fg) 28%, transparent) transparent;
+  }
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Cuadrado oscuro para que el lima se vea en cualquier pestaña. -->
+  <rect width="512" height="512" rx="112" fill="#232323"/>
+  <g transform="translate(56 106) scale(2.5)" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M47 23 10 60l37 37" stroke="#88a7f2"/>
+    <path d="M89 12 71 108" stroke="#88a7f2"/>
+    <path d="m113 23 37 37-37 37" stroke="#ddf38a"/>
+  </g>
+</svg>

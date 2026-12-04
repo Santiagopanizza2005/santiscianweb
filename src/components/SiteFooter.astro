@@ -1,0 +1,225 @@
+---
+// Pie de página azul: el nombre del club a todo lo ancho, centrado, con la
+// frase debajo. Más abajo, bajo el título "Herramientas", los links en
+// columna a la izquierda (Inicio, las secciones, Newsletter y Contacto, que
+// abren sus ventanas, y las redes si hay) y "Únete al Discord" solo a la
+// derecha.
+import { NAV } from "../data/nav";
+import { SOCIALS } from "../data/social";
+import { DISCORD_ICON_PATH, DISCORD_URL } from "../lib/discord";
+
+const year = new Date().getFullYear();
+
+// "#top" sube al principio de la página aunque no haya nada con ese id.
+const LINKS = [{ label: "Inicio", href: "#top", modal: undefined }, ...NAV];
+---
+
+<footer class="footer">
+  <div class="footer-inner">
+    <p class="footer-name">Club de desarrolladores<span class="punto">.</span></p>
+    <p class="footer-tagline">Apps para iPhone y una comunidad para crearlas en español.</p>
+
+    <div class="footer-row">
+      <nav class="footer-nav" aria-labelledby="footer-nav-title">
+        <h2 class="footer-heading" id="footer-nav-title">Herramientas</h2>
+        <ul class="footer-links">
+          {
+            LINKS.map((link) => (
+              <li>
+                <a
+                  class="footer-link"
+                  href={link.href}
+                  data-open-modal={link.modal}
+                  aria-haspopup={link.modal ? "dialog" : undefined}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))
+          }
+          {
+            SOCIALS.map((social) => (
+              <li>
+                <a class="footer-link" href={social.href} target="_blank" rel="noopener">
+                  {social.name}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <a class="footer-discord" href={DISCORD_URL} data-open-modal="join-modal" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d={DISCORD_ICON_PATH}></path>
+        </svg>
+        Únete al Discord
+      </a>
+    </div>
+
+    <p class="footer-legal">© {year} Santi Scian</p>
+  </div>
+</footer>
+
+<style>
+  /* Bloque azul a todo el ancho, con las esquinas de arriba redondeadas. */
+  .footer {
+    border-radius: clamp(28px, 4vw, 48px) clamp(28px, 4vw, 48px) 0 0;
+    background: var(--azul);
+    color: var(--azul-oscuro);
+  }
+
+  .footer-inner {
+    /* El título se mide con el ancho de este bloque (unidades cqi). */
+    container-type: inline-size;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: clamp(56px, 9vh, 96px) max(16px, 5vw) max(28px, 4vh);
+  }
+
+  /* "Club de desarrolladores." en una línea que ocupa todo el ancho. En
+     pantallas angostas va en dos líneas, más grande. */
+  .footer-name {
+    margin: 0;
+    font-family: var(--f-fun);
+    font-size: calc(100cqi / 13.6);
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 600px) {
+    .footer-name {
+      font-size: calc(100cqi / 9.1);
+      white-space: normal;
+      text-wrap: balance;
+    }
+  }
+
+  .punto {
+    color: var(--lima);
+  }
+
+  /* En un solo renglón; en pantallas angostas se parte en dos parejos. */
+  .footer-tagline {
+    margin: 18px auto 0;
+    color: color-mix(in oklab, var(--azul-oscuro) 75%, var(--azul));
+    font-size: clamp(1rem, 0.9rem + 0.4vw, 1.2rem);
+    line-height: 1.5;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* Links en columna a la izquierda y Discord a la derecha. */
+  .footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 32px;
+    margin-top: clamp(48px, 8vh, 80px);
+  }
+
+  /* Título de la columna de links, con la letra de los títulos. */
+  .footer-heading {
+    margin: 0 0 12px;
+    color: var(--azul-oscuro);
+    font-family: var(--f-fun);
+    font-size: 1.4rem;
+    font-weight: 400;
+    line-height: 1.2;
+  }
+
+  .footer-links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin: 0 0 0 -12px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .footer-link {
+    display: inline-block;
+    padding: 7px 12px;
+    border-radius: 999px;
+    color: color-mix(in oklab, var(--azul-oscuro) 80%, var(--azul));
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .footer-link:hover {
+    background: color-mix(in oklab, var(--azul-oscuro) 10%, transparent);
+    color: var(--azul-oscuro);
+  }
+
+  /* El único botón destacado: Discord en azul oscuro. */
+  .footer-discord {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 58px;
+    padding: 0 30px 0 24px;
+    border-radius: 999px;
+    background: var(--azul-oscuro);
+    color: var(--blanco);
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .footer-discord svg {
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+
+  /* Se aclara hacia el azul (hacia el blanco quedaría grisáceo). */
+  .footer-discord:hover {
+    background: color-mix(in oklab, var(--azul-oscuro) 85%, var(--azul));
+  }
+
+  @media (hover: hover) {
+    .footer-discord:hover {
+      transform: scale(0.95);
+    }
+  }
+
+  .footer-discord:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  /* El anillo de foco azul de la web no se vería sobre el azul: va oscuro. */
+  .footer-link:focus-visible,
+  .footer-discord:focus-visible {
+    outline: 2px solid var(--azul-oscuro);
+    outline-offset: 3px;
+  }
+
+  /* En celular el botón va debajo de los links, a todo el ancho. */
+  @media (max-width: 560px) {
+    .footer-discord {
+      width: 100%;
+    }
+  }
+
+  .footer-legal {
+    margin: clamp(40px, 6vh, 64px) 0 0;
+    padding-top: 20px;
+    border-top: 1px solid color-mix(in oklab, var(--azul-oscuro) 18%, transparent);
+    color: color-mix(in oklab, var(--azul-oscuro) 65%, var(--azul));
+    font-size: 0.85rem;
+    text-align: center;
+  }
+</style>

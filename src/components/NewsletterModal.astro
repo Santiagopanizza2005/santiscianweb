@@ -1,0 +1,59 @@
+---
+// Ventana para sumarse al newsletter (sin Discord): se escribe el correo, se
+// envía y listo. Se abre con data-open-modal="newsletter-modal".
+import EmailForm from "./EmailForm.astro";
+import Modal from "./Modal.astro";
+---
+
+<Modal id="newsletter-modal" labelledby="newsletter-title">
+  <div data-step="form">
+    <h2 class="modal-title" id="newsletter-title">
+      Únete al newsletter<span class="punto">.</span>
+    </h2>
+    <p class="modal-text">
+      Lo que voy aprendiendo al crear apps, recursos útiles y novedades de mis proyectos, directo
+      en tu correo.
+    </p>
+
+    <div class="modal-form">
+      <EmailForm id="newsletter-email" submitLabel="Suscribirme al newsletter" />
+    </div>
+
+    <p class="modal-note">Sin spam. Te das de baja cuando quieras.</p>
+  </div>
+
+  <div data-step="done" hidden>
+    <div class="modal-check" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </div>
+    <h2 class="modal-title" tabindex="-1" data-done-title>¡Ya estás dentro<span class="punto">!</span></h2>
+    <p class="modal-text">Gracias por sumarte. Te escribo cuando haya novedades.</p>
+  </div>
+</Modal>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>("#newsletter-modal");
+
+  if (dialog) {
+    const form = dialog.querySelector("form")!;
+    const stepForm = dialog.querySelector<HTMLElement>('[data-step="form"]')!;
+    const stepDone = dialog.querySelector<HTMLElement>('[data-step="done"]')!;
+    const doneTitle = dialog.querySelector<HTMLElement>("[data-done-title]")!;
+
+    form.addEventListener("subscribed", () => {
+      stepForm.hidden = true;
+      stepDone.hidden = false;
+      doneTitle.focus();
+    });
+
+    // Al cerrar después de sumarse, la próxima vez vuelve a estar el campo vacío.
+    dialog.addEventListener("close", () => {
+      if (stepDone.hidden) return;
+      form.reset();
+      stepForm.hidden = false;
+      stepDone.hidden = true;
+    });
+  }
+</script>

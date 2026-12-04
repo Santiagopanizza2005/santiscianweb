@@ -1,0 +1,331 @@
+---
+// "Quién soy": foto de perfil, nombre, qué hago y debajo un collage de fotos
+// al estilo Pinterest (columnas con fotos de distinto alto, sin texto).
+// Las fotos están en public/about, en WebP y sin datos de ubicación (EXIF).
+// Debajo del texto, dos botones abren las ventanas de Newsletter y Contacto.
+import { NAV } from "../data/nav";
+
+const ACTIONS = [
+  { label: "Newsletter", modal: "newsletter-modal", primary: true },
+  { label: "Contactar", modal: "contact-modal", primary: false },
+].map((action) => ({
+  ...action,
+  // El mismo ícono que tiene cada ventana en el menú de arriba.
+  icon: NAV.find((link) => link.modal === action.modal)?.icon ?? "",
+}));
+
+interface Photo {
+  src: string;
+  width: number;
+  height: number;
+  /** Solo para lectores de pantalla: en pantalla no se muestra texto. */
+  alt: string;
+}
+
+// Las columnas se llenan en orden (la primera de arriba abajo, después la
+// segunda…). Este orden arma tres columnas de alto parecido y separa las fotos
+// del mismo tema (playa, nieve, Nueva York) para que no queden pegadas.
+const PHOTOS: Photo[] = [
+  // Primera columna
+  {
+    src: "/about/nueva-york.webp",
+    width: 800,
+    height: 1067,
+    alt: "El puente de Manhattan entre edificios de ladrillo, en Nueva York",
+  },
+  {
+    src: "/about/campo.webp",
+    width: 800,
+    height: 600,
+    alt: "Un campo verde con árboles y nubes",
+  },
+  {
+    src: "/about/ventana-nieve.webp",
+    width: 800,
+    height: 1422,
+    alt: "Vista por una ventana a un jardín nevado con montañas",
+  },
+  {
+    src: "/about/compostela.webp",
+    width: 800,
+    height: 600,
+    alt: "Selfie con mochilas frente a la catedral de Santiago de Compostela",
+  },
+  {
+    src: "/about/fortaleza.webp",
+    width: 800,
+    height: 600,
+    alt: "Vista de un río y un pueblo con niebla desde una fortaleza con pasto",
+  },
+
+  // Segunda columna
+  {
+    src: "/about/camino-mochila.webp",
+    width: 800,
+    height: 600,
+    alt: "Una persona con mochila caminando entre muros de piedra",
+  },
+  {
+    src: "/about/madrid.webp",
+    width: 800,
+    height: 1067,
+    alt: "Casas amarillas y naranjas en una esquina de Madrid",
+  },
+  {
+    src: "/about/estelas.webp",
+    width: 800,
+    height: 1067,
+    alt: "Estelas de aviones cruzando el cielo sobre una ruta y un campo",
+  },
+  {
+    src: "/about/palmeras.webp",
+    width: 800,
+    height: 533,
+    alt: "Palmeras frente a una casa blanca con techo de tejas",
+  },
+  {
+    src: "/about/niebla.webp",
+    width: 800,
+    height: 450,
+    alt: "Niebla entre las montañas, detrás de un campo verde",
+  },
+  {
+    src: "/about/central-park.webp",
+    width: 800,
+    height: 600,
+    alt: "Lago congelado en Central Park, con un semáforo peatonal en rojo",
+  },
+
+  // Tercera columna
+  {
+    src: "/about/ascensor.webp",
+    width: 800,
+    height: 1067,
+    alt: "Foto en el espejo de un ascensor, con el celular y la compu en la mano",
+  },
+  {
+    src: "/about/muelle.webp",
+    width: 800,
+    height: 533,
+    alt: "Playa con palmeras y un muelle de madera sobre el mar turquesa",
+  },
+  {
+    src: "/about/escritorio.webp",
+    width: 800,
+    height: 1067,
+    alt: "Escritorio con monitor, teclado blanco, trackball y notas adhesivas",
+  },
+  {
+    src: "/about/bowling-green.webp",
+    width: 800,
+    height: 1067,
+    alt: "Esquina de Bowling Green entre rascacielos, en Nueva York",
+  },
+  {
+    src: "/about/palmera-mar.webp",
+    width: 800,
+    height: 533,
+    alt: "Una palmera inclinada frente al mar con sol",
+  },
+];
+---
+
+<section class="about" id="quien-soy" aria-labelledby="about-name">
+  <div class="about-intro">
+    <img
+      class="about-photo"
+      src="/about/perfil.webp"
+      alt="Santi Scian"
+      width="560"
+      height="560"
+      loading="lazy"
+      decoding="async"
+    />
+    <h2 class="about-name" id="about-name">Santi Scian<span class="punto">.</span></h2>
+    <p class="about-bio">
+      Hago apps para iPhone. Creé OneSec y Cocorocó, dos despertadores para no perder la mañana
+      en el celular, y ahora estoy construyendo Date. Comparto lo que aprendo en el camino para
+      que más gente que habla español se anime a crear sus propias apps.
+    </p>
+    <div class="about-actions">
+      {
+        ACTIONS.map((action) => (
+          <button
+            class:list={["about-btn", { "is-primary": action.primary }]}
+            type="button"
+            data-open-modal={action.modal}
+            aria-haspopup="dialog"
+          >
+            <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+              <path fill="currentColor" d={action.icon} />
+            </svg>
+            {action.label}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <ul class="collage" aria-label="Fotos">
+    {
+      PHOTOS.map((photo) => (
+        <li>
+          <img
+            src={photo.src}
+            alt={photo.alt}
+            width={photo.width}
+            height={photo.height}
+            loading="lazy"
+            decoding="async"
+          />
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .about {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: clamp(96px, 14vh, 160px) max(16px, 5vw) 120px;
+  }
+
+  /* Foto, nombre y texto, centrados uno debajo del otro. */
+  .about-intro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .about-photo {
+    width: clamp(120px, 80px + 10vw, 180px);
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--lima);
+  }
+
+  .about-name {
+    margin: 24px 0 0;
+    color: var(--azul);
+    font-size: clamp(2rem, 1.2rem + 3vw, 3.75rem);
+    line-height: 1.05;
+  }
+
+  .punto {
+    color: var(--lima);
+  }
+
+  .about-bio {
+    margin: 16px 0 0;
+    max-width: 54ch;
+    color: var(--muted);
+    font-size: clamp(1rem, 0.9rem + 0.4vw, 1.2rem);
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  /* Newsletter (lima, como "Únete") y Contactar (gris), lado a lado. */
+  .about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .about-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 52px;
+    padding: 0 24px 0 18px;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .about-btn svg {
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+
+  .about-btn.is-primary {
+    border-color: transparent;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+  }
+
+  .about-btn:hover {
+    background: color-mix(in oklab, var(--surface) 85%, var(--blanco));
+  }
+
+  .about-btn.is-primary:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  @media (hover: hover) {
+    .about-btn:hover {
+      transform: scale(0.95);
+    }
+  }
+
+  .about-btn:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .about-btn:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  /* Collage estilo Pinterest: columnas donde cada foto mantiene su forma
+     (altas y anchas), separadas por un espacio y con esquinas redondeadas. */
+  .collage {
+    columns: 2;
+    column-gap: 10px;
+    margin: clamp(48px, 8vh, 80px) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .collage li {
+    margin-bottom: 10px;
+    break-inside: avoid;
+  }
+
+  .collage img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 16px;
+    background: var(--surface);
+  }
+
+  @media (min-width: 720px) {
+    .collage {
+      columns: 3;
+      column-gap: 14px;
+    }
+
+    .collage li {
+      margin-bottom: 14px;
+    }
+
+    .collage img {
+      border-radius: 22px;
+    }
+  }
+</style>

@@ -1,0 +1,424 @@
+---
+// Menú de navegación: botón redondo arriba al centro con una flecha. Con
+// el mouse encima (o al tocarlo) la flecha gira hacia abajo y caen los links.
+// Al bajar más allá del botón "Únete" de la portada, sale de la flecha otro
+// "Únete" igual y los dos quedan centrados juntos.
+// Íconos: Material Symbols de Google (Rounded, grosor 700).
+import { NAV } from "../data/nav";
+import { DISCORD_ICON_PATH, DISCORD_URL } from "../lib/discord";
+
+const ARROW_UP =
+  "M480-496 340-356q-18 18-44 18t-44-18q-18-18-18-44t18-44l183-183q19-19 45-19t45 19l183 183q18 18 18 44t-18 44q-18 18-44 18t-44-18L480-496Z";
+---
+
+<div class="top-bar">
+  <nav class="site-menu" aria-label="Navegación">
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-list" aria-label="Abrir menú">
+      <svg class="menu-arrow" viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+        <path fill="currentColor" d={ARROW_UP}></path>
+      </svg>
+    </button>
+
+    <ul class="menu-list" id="menu-list">
+      {
+        NAV.map((link, i) => (
+          <li style={`--i:${i}`}>
+            <a class="menu-link" href={link.href} data-open-modal={link.modal}>
+              <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+                <path fill="currentColor" d={link.icon} />
+              </svg>
+              {link.label}
+            </a>
+          </li>
+        ))
+      }
+      <!-- Última opción: Discord, en azul para que destaque sobre el resto. -->
+      <li style={`--i:${NAV.length}`}>
+        <a class="menu-link is-discord" href={DISCORD_URL} data-open-modal="join-modal">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d={DISCORD_ICON_PATH}></path>
+          </svg>
+          Únete al Discord
+        </a>
+      </li>
+    </ul>
+  </nav>
+
+  <!-- La columna arranca en 0 de ancho y se abre hasta el ancho del botón: así
+       la flecha se corre sola hacia la izquierda y el par queda centrado. -->
+  <div class="top-join-slot">
+    <div class="top-join-track">
+      <a class="top-join" href={DISCORD_URL} data-open-modal="join-modal">
+        <svg class="top-join-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d={DISCORD_ICON_PATH}></path>
+        </svg>
+        <span class="top-join-label">Únete</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Fondo difuminado mientras el menú está abierto. -->
+<div class="menu-backdrop" aria-hidden="true"></div>
+
+<script>
+  const menu = document.querySelector<HTMLElement>(".site-menu");
+  const toggle = menu?.querySelector<HTMLButtonElement>(".menu-toggle");
+
+  if (menu && toggle) {
+    // .is-open lo deja abierto al tocarlo (celular) o al hacer clic; con el
+    // mouse alcanza con pasar por encima (lo maneja el CSS con :hover).
+    const setOpen = (open: boolean) => {
+      menu.classList.toggle("is-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
+    };
+
+    toggle.addEventListener("click", () => setOpen(!menu.classList.contains("is-open")));
+    menu.addEventListener("mouseenter", () => toggle.setAttribute("aria-expanded", "true"));
+    menu.addEventListener("mouseleave", () => setOpen(false));
+    menu.querySelectorAll(".menu-link").forEach((link) =>
+      link.addEventListener("click", () => setOpen(false)),
+    );
+    document.addEventListener("click", (event) => {
+      if (!menu.contains(event.target as Node)) setOpen(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") setOpen(false);
+    });
+
+    // Al cerrar una ventana ("Únete", Newsletter, Contacto) el navegador
+    // devuelve el foco al link del menú que la abrió, y eso dejaba el menú
+    // abierto: se le saca el foco.
+    document.querySelectorAll("dialog[data-modal]").forEach((dialog) =>
+      dialog.addEventListener("close", () => {
+        const focused = document.activeElement;
+        if (focused instanceof HTMLElement && menu.contains(focused)) focused.blur();
+      }),
+    );
+  }
+
+  // "Únete" de arriba: aparece cuando el "Únete" de la portada ya quedó atrás
+  // (pasó por debajo de la barra de arriba). En páginas sin ese botón, siempre.
+  const bar = document.querySelector<HTMLElement>(".top-bar");
+  const anchor = document.querySelector<HTMLElement>("[data-join-anchor]");
+
+  if (bar && !anchor) bar.classList.add("show-join");
+  if (bar && anchor) {
+    const BAR_ZONE = 88; // alto aproximado de la barra fija de arriba
+    new IntersectionObserver(
+      ([entry]) => {
+        const passed = !entry.isIntersecting && entry.boundingClientRect.top < BAR_ZONE;
+        bar.classList.toggle("show-join", passed);
+      },
+      { rootMargin: `-${BAR_ZONE}px 0px 0px 0px` },
+    ).observe(anchor);
+  }
+</script>
+
+<style>
+  /* Arriba de todo, centrado a lo ancho: la flecha sola, o la flecha y
+     "Únete" juntos. */
+  .top-bar {
+    position: fixed;
+    top: max(16px, 2.5vw);
+    left: 50%;
+    z-index: 50;
+    display: flex;
+    align-items: flex-start;
+    translate: -50% 0;
+  }
+
+  /* La flecha queda por encima: el botón sale de atrás de ella. */
+  .site-menu {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Columna del "Únete": de 0 al ancho del botón (0fr → 1fr). */
+  .top-join-slot {
+    display: grid;
+    grid-template-columns: 0fr;
+    transition: grid-template-columns 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .top-join-track {
+    min-width: 0;
+  }
+
+  /* Escondido: un círculo del tamaño de la flecha, metido detrás de ella.
+     Al aparecer se desliza hacia la derecha y se estira hasta ser la pastilla. */
+  .top-join {
+    --h: 52px;
+    --gap: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: max-content;
+    height: var(--h);
+    margin-left: var(--gap);
+    padding: 0 24px 0 20px;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    visibility: hidden;
+    translate: calc(-1 * (var(--h) + var(--gap))) 0;
+    clip-path: inset(0 calc(100% - var(--h)) 0 0 round 999px);
+    transition:
+      translate 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.55s,
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .top-join-icon {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+
+  /* El logo y el texto aparecen desenfocados mientras se estira. */
+  .top-join-icon,
+  .top-join-label {
+    opacity: 0;
+    filter: blur(6px);
+    transition:
+      opacity 0.2s ease,
+      filter 0.2s ease;
+  }
+
+  .top-bar.show-join .top-join-slot {
+    grid-template-columns: 1fr;
+  }
+
+  .top-bar.show-join .top-join {
+    visibility: visible;
+    translate: 0 0;
+    clip-path: inset(0 0 0 0 round 999px);
+    transition:
+      translate 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s,
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .top-bar.show-join .top-join-icon,
+  .top-bar.show-join .top-join-label {
+    opacity: 1;
+    filter: blur(0);
+    transition:
+      opacity 0.35s ease 0.15s,
+      filter 0.35s ease 0.15s;
+  }
+
+  .top-bar.show-join .top-join-label {
+    transition-delay: 0.2s;
+  }
+
+  /* Con el menú abierto, toda la web de atrás queda difuminada y oscurecida,
+     como con la ventana del newsletter. Queda debajo del menú (z-index 50). */
+  .menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(20 20 20 / 0.4);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.25s ease,
+      visibility 0s linear 0.25s;
+  }
+
+  /* Abierto, el fondo atrapa el toque de afuera: cierra el menú sin apretar
+     lo que hay detrás (por ejemplo "Únete" en el celular). */
+  .top-bar:has(.site-menu:hover) ~ .menu-backdrop,
+  .top-bar:has(.site-menu.is-open) ~ .menu-backdrop,
+  .top-bar:has(.site-menu :focus-visible) ~ .menu-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      opacity 0.25s ease,
+      visibility 0s;
+  }
+
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .menu-arrow {
+    width: 32px;
+    height: 32px;
+    transition: rotate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Abierto: con el mouse encima, tocado/clic, o navegando con el teclado. */
+  .site-menu:hover .menu-arrow,
+  .site-menu.is-open .menu-arrow,
+  .site-menu:has(:focus-visible) .menu-arrow {
+    rotate: 180deg;
+  }
+
+  /* Los links: cada uno del ancho de su texto, en columna centrada debajo del botón. */
+  .menu-list {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    /* El espacio de arriba es parte del menú: el mouse puede bajar sin que se cierre. */
+    padding: 12px 0 0;
+    list-style: none;
+    visibility: hidden;
+    pointer-events: none;
+    transition: visibility 0s linear 0.25s;
+  }
+
+  .site-menu:hover .menu-list,
+  .site-menu.is-open .menu-list,
+  .site-menu:has(:focus-visible) .menu-list {
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  .menu-list li {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(-14px) scale(0.92);
+    transform-origin: center top;
+    transition:
+      opacity 0.2s ease,
+      filter 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  /* Caen uno detrás del otro. */
+  .site-menu:hover .menu-list li,
+  .site-menu.is-open .menu-list li,
+  .site-menu:has(:focus-visible) .menu-list li {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+    transition:
+      opacity 0.3s ease calc(var(--i) * 0.05s),
+      filter 0.3s ease calc(var(--i) * 0.05s),
+      transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 0.05s);
+  }
+
+  .menu-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 18px 0 14px;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    /* Sombra suave para separarlos de lo que queda detrás (íconos y título). */
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .menu-link svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+
+  .menu-toggle:hover,
+  .menu-link:hover,
+  .top-join:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  /* Discord: la misma pastilla, en azul con texto y logo azul oscuro. */
+  .menu-link.is-discord {
+    background: var(--azul);
+    color: var(--azul-oscuro);
+  }
+
+  .menu-link.is-discord:hover {
+    background: color-mix(in oklab, var(--azul) 85%, var(--blanco));
+  }
+
+  /* Mismo efecto que los otros botones: se compactan al pasar el mouse. */
+  @media (hover: hover) {
+    .menu-toggle:hover,
+    .menu-link:hover,
+    .top-join:hover {
+      transform: scale(0.95);
+    }
+  }
+
+  .menu-toggle:active,
+  .menu-link:active,
+  .top-join:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .menu-toggle:focus-visible,
+  .menu-link:focus-visible,
+  .top-join:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .menu-toggle {
+      animation: menu-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s backwards;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu-list li,
+    .menu-backdrop,
+    .menu-arrow,
+    .top-join-slot,
+    .top-join,
+    .top-join-icon,
+    .top-join-label {
+      transition: none !important;
+    }
+  }
+
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0);
+    }
+  }
+</style>

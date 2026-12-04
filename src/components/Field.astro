@@ -1,0 +1,142 @@
+---
+// Campo de texto con la etiqueta adentro: hace de ayuda y, al escribir, sube
+// chiquita arriba a la izquierda. Un solo marco: gris de base, azul al
+// escribir y rojo con error (aria-invalid). Lo usan EmailForm y la ventana
+// de Contacto.
+// Alto: --field-h (56px). Fondo: --field-bg (el de la página).
+import type { HTMLAttributes } from "astro/types";
+
+interface Props {
+  id: string;
+  name: string;
+  label: string;
+  type?: "text" | "email";
+  autocomplete?: HTMLAttributes<"input">["autocomplete"];
+  /** Texto largo (un mensaje): caja alta en lugar de pastilla. */
+  multiline?: boolean;
+  maxlength?: number;
+  /** id del texto de error que describe al campo. */
+  describedby?: string;
+}
+
+const {
+  id,
+  name,
+  label,
+  type = "text",
+  autocomplete,
+  multiline = false,
+  maxlength,
+  describedby,
+} = Astro.props;
+---
+
+<div class:list={["field", { "is-multiline": multiline }]}>
+  {/* placeholder=" " permite saber si el campo está vacío para mover la etiqueta. */}
+  {
+    multiline ? (
+      <textarea
+        class="field-input"
+        id={id}
+        name={name}
+        rows="5"
+        placeholder=" "
+        required
+        maxlength={maxlength}
+        aria-describedby={describedby}
+      />
+    ) : (
+      <input
+        class="field-input"
+        id={id}
+        name={name}
+        type={type}
+        inputmode={type === "email" ? "email" : undefined}
+        autocomplete={autocomplete}
+        placeholder=" "
+        required
+        maxlength={maxlength}
+        aria-describedby={describedby}
+      />
+    )
+  }
+  <label class="field-label" for={id}>{label}</label>
+</div>
+
+<style>
+  .field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .field-input {
+    display: block;
+    width: 100%;
+    height: var(--field-h, 56px);
+    margin: 0;
+    padding: 20px 22px 2px;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: var(--field-bg, var(--bg));
+    color: var(--fg);
+    font: inherit;
+    font-size: 1rem;
+    transition: border-color 0.15s ease;
+  }
+
+  /* Mensaje: caja alta con esquinas redondeadas; se puede estirar para abajo. */
+  .is-multiline .field-input {
+    height: auto;
+    min-height: 168px;
+    padding: 30px 22px 16px;
+    border-radius: 24px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  .field-input::placeholder {
+    color: transparent;
+  }
+
+  .field-input:focus {
+    border-color: var(--azul);
+    outline: none;
+  }
+
+  .field-input[aria-invalid="true"] {
+    border-color: var(--rojo);
+  }
+
+  .field-label {
+    position: absolute;
+    top: 50%;
+    left: 23px;
+    color: color-mix(in oklab, var(--fg) 50%, var(--bg));
+    font-size: 1rem;
+    line-height: 1;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transform-origin: left top;
+    transition:
+      top 0.18s ease,
+      transform 0.18s ease,
+      color 0.18s ease;
+  }
+
+  /* En la caja alta, vacía, la etiqueta queda en la primera línea. */
+  .is-multiline .field-label {
+    top: 32px;
+    transform: none;
+  }
+
+  .field-input:focus + .field-label,
+  .field-input:not(:placeholder-shown) + .field-label {
+    top: 11px;
+    transform: translateY(0) scale(0.75);
+  }
+
+  .field-input:focus + .field-label {
+    color: var(--azul);
+  }
+</style>
