@@ -1,8 +1,11 @@
 ---
-// Ventana flotante: tarjeta centrada con el fondo difuminado. La usan
-// "Únete", Newsletter y Contacto. Se abre con cualquier elemento que tenga
-// data-open-modal="<id de la ventana>" y se cierra con Escape o con un clic
-// afuera (no tiene botón de cerrar).
+// Ventana de "Únete", Newsletter y Contacto. En computadora es una tarjeta
+// flotante centrada con el fondo difuminado; en celular, una pantalla
+// completa que sube desde abajo, como otra página, con una flecha para volver
+// arriba a la izquierda (al volver baja).
+// Se abre con cualquier elemento que tenga data-open-modal="<id de la
+// ventana>" y se cierra con Escape, con un clic afuera, con la flecha o con el
+// botón/gesto de volver del navegador (abrirla suma un paso al historial).
 // Clases para lo de adentro: modal-title, modal-text, modal-form, modal-note,
 // modal-check y punto. El paso de listo va en [data-step="done"].
 interface Props {
@@ -16,6 +19,17 @@ const { id, labelledby, ...data } = Astro.props;
 ---
 
 <dialog class="modal" id={id} aria-labelledby={labelledby} data-modal {...data}>
+  <!-- Solo en celular: barra de arriba con la flecha para volver. -->
+  <div class="modal-bar">
+    <button class="modal-back" type="button" aria-label="Volver" data-modal-back>
+      <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+        <path
+          fill="currentColor"
+          d="M472-480 332-620q-18-18-18-44t18-44q18-18 44-18t44 18l183 183q9 9 14 21t5 24q0 12-5 24t-14 21L420-252q-18 18-44 18t-44-18q-18-18-18-44t18-44l140-140Z"
+        ></path>
+      </svg>
+    </button>
+  </div>
   <div class="modal-card">
     <slot />
   </div>
@@ -25,8 +39,12 @@ const { id, labelledby, ...data } = Astro.props;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const open = (dialog: HTMLDialogElement) => {
+    if (dialog.open) return;
     dialog.classList.remove("is-closing");
     dialog.showModal();
+    // Un paso en el historial: "volver" del celular cierra la ventana en vez
+    // de irse de la web.
+    history.pushState({ modal: dialog.id }, "");
   };
 
   // Cierra con una animación corta (salvo con movimiento reducido).
@@ -44,6 +62,20 @@ const { id, labelledby, ...data } = Astro.props;
     dialog.close();
   };
 
+  // Todas las formas de cerrar pasan por acá: si la ventana sumó su paso al
+  // historial, se vuelve atrás y el popstate de abajo la cierra. Así la flecha,
+  // Escape y el botón de volver del navegador hacen lo mismo.
+  const requestClose = (dialog: HTMLDialogElement) => {
+    if (history.state?.modal === dialog.id) history.back();
+    else close(dialog);
+  };
+
+  addEventListener("popstate", () => {
+    document.querySelectorAll<HTMLDialogElement>("dialog[data-modal][open]").forEach((dialog) => {
+      if (history.state?.modal !== dialog.id) close(dialog);
+    });
+  });
+
   document.querySelectorAll<HTMLDialogElement>("dialog[data-modal]").forEach((dialog) => {
     // Con la ventana abierta la página de atrás no se mueve, pero la barra de
     // scroll sigue a la vista: así el ancho de la página no cambia al abrir y
@@ -59,7 +91,16 @@ const { id, labelledby, ...data } = Astro.props;
 
     dialog.addEventListener("cancel", (event) => {
       event.preventDefault();
-      close(dialog);
+      requestClose(dialog);
+    });
+
+    dialog
+      .querySelector("[data-modal-back]")
+      ?.addEventListener("click", () => requestClose(dialog));
+
+    // Si se cerró por otro lado sin volver atrás, se saca su paso del historial.
+    dialog.addEventListener("close", () => {
+      if (history.state?.modal === dialog.id) history.back();
     });
 
     // Clic afuera de la tarjeta (en el fondo difuminado) cierra. Se exige que el
@@ -69,7 +110,7 @@ const { id, labelledby, ...data } = Astro.props;
       pressedOutside = event.target === dialog;
     });
     dialog.addEventListener("click", (event) => {
-      if (pressedOutside && event.target === dialog) close(dialog);
+      if (pressedOutside && event.target === dialog) requestClose(dialog);
     });
   });
 
@@ -168,10 +209,101 @@ const { id, labelledby, ...data } = Astro.props;
     padding-bottom: 22px;
   }
 
-  @media (max-width: 480px) {
-    .modal-card {
-      padding: 44px 22px 24px;
+  /* La flecha para volver es solo para celular. */
+  .modal-bar {
+    display: none;
+  }
+
+  /* Celular: la ventana ocupa toda la pantalla, como otra página. */
+  @media (max-width: 600px) {
+    .modal {
+      width: 100%;
+      height: 100%;
+      max-height: none;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      overflow-y: auto;
     }
+
+    .modal[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Queda fija arriba aunque el contenido tenga scroll. */
+    .modal-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      padding: calc(env(safe-area-inset-top) + 12px) 12px 8px;
+      background: inherit;
+    }
+
+    .modal-card {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      padding: 16px 24px calc(env(safe-area-inset-bottom) + 32px);
+      text-align: left;
+    }
+
+    .modal :global(.modal-title) {
+      font-size: clamp(2.1rem, 1.2rem + 4.5vw, 2.6rem);
+    }
+
+    .modal :global(.modal-text) {
+      max-width: none;
+      margin-top: 14px;
+    }
+
+    .modal :global(.modal-form) {
+      max-width: none;
+      margin: 32px 0 0;
+    }
+
+    /* El "listo" va centrado en el medio de la pantalla. */
+    .modal :global([data-step="done"]) {
+      margin-block: auto;
+      padding-bottom: 10vh;
+      text-align: center;
+    }
+  }
+
+  /* Flecha para volver: círculo apenas marcado con la punta de una flecha. */
+  .modal-back {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+    color: var(--fg);
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .modal-back svg {
+    width: 30px;
+    height: 30px;
+    transform: scaleX(-1);
+  }
+
+  .modal-back:active {
+    background: color-mix(in oklab, var(--fg) 14%, transparent);
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .modal-back:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -193,6 +325,29 @@ const { id, labelledby, ...data } = Astro.props;
 
     .modal :global([data-step="done"]:not([hidden]) .modal-check) {
       animation: check-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* En celular sube desde abajo y al cerrar baja. */
+    @media (max-width: 600px) {
+      .modal[open] {
+        animation: page-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .modal.is-closing {
+        animation: page-out 0.28s cubic-bezier(0.4, 0, 1, 1) forwards;
+      }
+    }
+  }
+
+  @keyframes page-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes page-out {
+    to {
+      transform: translateY(100%);
     }
   }
 

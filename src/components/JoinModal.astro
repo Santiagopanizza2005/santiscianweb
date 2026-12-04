@@ -88,4 +88,11 @@ import { DISCORD_URL, hasDiscord } from "../lib/discord";
     outline: 2px solid var(--azul);
     outline-offset: 3px;
   }
+
+  /* En celular el texto va a la izquierda: se alinea con el resto. */
+  @media (max-width: 600px) {
+    .modal-skip {
+      margin-left: -10px;
+    }
+  }
 </style>
