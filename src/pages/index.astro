@@ -9,10 +9,18 @@ import StoreListing from "../components/StoreListing.astro";
 import { APPS } from "../data/apps";
 import { DISCORD_ICON_PATH, DISCORD_URL } from "../lib/discord";
 
-const TITLE = "Construyendo la comunidad #1 de desarrolladores de habla hispana 🌎";
+// "hispana" y el mundo van unidos (espacio que no corta, U+00A0): el mundo
+// nunca queda solo en un renglón.
+const TITLE = "Construyendo la comunidad #1 de desarrolladores de habla hispana\u00A0🌎";
 // El logo va pegado antes de esta palabra: entra con ella y nunca quedan en
 // renglones distintos.
 const LOGO_BEFORE = "desarrolladores";
+// Corte de emergencia (guion invisible, U+00AD): con la letra de la web
+// "desarrolladores" siempre entra entera; solo se corta si la letra no carga
+// y la de reemplazo es más ancha, para que no se salga de la pantalla.
+const SOFT_HYPHENS: Record<string, string> = {
+  desarrolladores: "desarro\u00ADlladores",
+};
 const DESC =
   "Un lugar para aprender, compartir proyectos y crecer junto a otros desarrolladores que hablan tu idioma.";
 
@@ -67,7 +75,7 @@ const ANCHOR = start + enter + hold / 2;
                     <Logo size="1.15em" label="" />
                   </span>
                 )}
-                {word.text}
+                {SOFT_HYPHENS[word.text] ?? word.text}
                 {i === titleWords.length - 1 && <span class="punto">.</span>}
               </span>{" "}
             </>
@@ -270,6 +278,15 @@ const ANCHOR = start + enter + hold / 2;
     overflow-x: clip;
   }
 
+  /* En celular, márgenes justos para que el título aproveche el ancho. El
+     título se mide con el ancho de este bloque (unidades cqi). */
+  @media (max-width: 600px) {
+    .hero {
+      container-type: inline-size;
+      padding-inline: 16px;
+    }
+  }
+
   .hero-title {
     margin: 0;
     max-width: 22ch;
@@ -277,6 +294,19 @@ const ANCHOR = start + enter + hold / 2;
     font-size: clamp(2rem, 1.1rem + 3.8vw, 4.75rem);
     line-height: 1.02;
     text-wrap: balance;
+  }
+
+  /* En celular, lo más grande que entra en 4 renglones de varias palabras:
+     "Construyendo la / comunidad #1 de / </> desarrolladores / de habla
+     hispana 🌎." El más largo, el último, mide 10.6 veces la letra: con
+     ancho / 10.8 llena el ancho en cualquier celular (sin el tope de 22ch,
+     que acá cortaría antes). Tope de 40px, lo mismo que da la medida de
+     escritorio a los 600px. */
+  @media (max-width: 600px) {
+    .hero-title {
+      max-width: none;
+      font-size: min(100cqi / 10.8, 2.5rem);
+    }
   }
 
   .punto {
