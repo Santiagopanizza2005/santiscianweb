@@ -1,0 +1,741 @@
+---
+// "Testimonios": va debajo de "Proceso" y es la última sección de la
+// portada. Sin título a la vista: los lectores de pantalla la anuncian como
+// "Testimonios" (aria-label).
+// Arriba de todo, el mapa con los países de los clientes
+// (MapaClientes.astro).
+// Arriba a la izquierda, el título "Idioma" y debajo el selector de idioma
+// (el título dice para qué es la pastilla): por defecto cada testimonio
+// va en el idioma en que lo escribió ("Original"); se pueden ver todos en
+// español, portugués o inglés. Cambia solo los testimonios. Tiene el mismo
+// estilo que el idioma del menú (SiteMenu.astro): una pastilla oscura que,
+// con el mouse encima o al tocarla, abre debajo la lista con las banderas.
+// Una grilla, uno al lado del otro, sin recuadros. Cada testimonio: arriba
+// el texto en gris con una frase en azul; abajo, la foto y a su derecha el
+// nombre con la bandera de su país y debajo el cargo y la empresa. En cada
+// renglón, las fotos quedan a la misma altura aunque los textos midan
+// distinto.
+// Con el mouse encima, el testimonio se agranda un poco y aparece su
+// recuadro, con sombra.
+// Al llegar con el scroll, el selector y después cada testimonio aparecen
+// subiendo, desenfocados al principio: el mismo efecto que las etapas de
+// "Cómo trabajamos". Sin JS o con "reducir movimiento", todo quieto y a la
+// vista.
+// Desde 1200px de ancho van de a 3 por renglón cuando son 3, 6, 9…; si no,
+// de a 2 (cuatro quedan 2 y 2, no 3 y uno suelto). Más angosto, de a 2; en
+// celular, uno debajo del otro.
+import { IDIOMAS, TESTIMONIOS, type Version } from "../data/testimonios";
+import MapaClientes from "./MapaClientes.astro";
+import { BANDERA, LANG, idiomaDe, type Textos } from "../lib/idioma";
+
+// Textos de la sección en cada idioma de la web (los testimonios no: esos
+// los elige el selector).
+const idiomaWeb = idiomaDe(Astro.url);
+const T: Textos<{ seccion: string; idioma: string; selector: string }> = {
+  es: { seccion: "Testimonios", idioma: "Idioma", selector: "Idioma de los testimonios" },
+  en: { seccion: "Testimonials", idioma: "Language", selector: "Testimonial language" },
+  pt: { seccion: "Depoimentos", idioma: "Idioma", selector: "Idioma dos depoimentos" },
+};
+const t = T[idiomaWeb];
+
+const cols = TESTIMONIOS.length % 3 === 0 ? 3 : 2;
+
+// Las opciones del selector: cada idioma escrito en su idioma, con la misma
+// bandera que en el menú. "Original" (cada uno en el suyo) va con el mundo.
+const OPCIONES = [
+  { value: "original", label: "Original", lang: LANG[idiomaWeb] },
+  { value: "es", label: "Español", lang: "es", bandera: BANDERA.es },
+  { value: "pt", label: "Português", lang: "pt", bandera: BANDERA.pt },
+  { value: "en", label: "English", lang: "en", bandera: BANDERA.en },
+];
+
+// Íconos de trazo, como en el menú (<svg viewBox="0 0 24 24">).
+const GLOBO =
+  "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3.6 9h16.8M3.6 15h16.8" +
+  "M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z";
+const ABAJO = "m7 10 5 5 5-5";
+
+// "Dan Cahalane" → "DC"
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+
+// "AR" → "Argentina": el nombre del país (texto de la bandera para los
+// lectores de pantalla, y cartelito con el mouse encima).
+const countryName = new Intl.DisplayNames([LANG[idiomaWeb]], { type: "region" });
+
+// El texto partido en tres: lo de antes, la frase en azul y lo de después.
+// Si la frase no está escrita igual en el texto, va sin destacar.
+const split = ({ text, highlight }: Version) => {
+  const at = highlight ? text.indexOf(highlight) : -1;
+  return at < 0
+    ? { before: text, mark: "", after: "" }
+    : {
+        before: text.slice(0, at),
+        mark: highlight,
+        after: text.slice(at + highlight.length),
+      };
+};
+
+const testimonios = TESTIMONIOS.map((t) => ({
+  ...t,
+  initials: initials(t.name),
+  // La última palabra del nombre va pegada a la bandera: si el nombre no
+  // entra en un renglón, la bandera nunca queda sola abajo.
+  nameHead: t.name.slice(0, t.name.lastIndexOf(" ") + 1),
+  nameLast: t.name.slice(t.name.lastIndexOf(" ") + 1),
+  flag: `/banderas/${t.country.toLowerCase()}.svg`,
+  countryName: countryName.of(t.country.toUpperCase()) ?? t.country,
+  // Las tres versiones van en la página; el CSS muestra la del idioma
+  // elegido (ver .grilla[data-idioma]).
+  versions: IDIOMAS.map((lang) => ({
+    lang,
+    original: lang === t.lang,
+    parts: split(t.texts[lang]),
+  })),
+}));
+---
+
+<section class="testimonios" id="testimonios" aria-label={t.seccion} style={`--cols: ${cols}`}>
+  <MapaClientes />
+
+  <div class="testimonios-barra">
+    <!-- Solo a la vista: la pastilla ya se anuncia con su nombre completo
+         (aria-label). -->
+    <span class="sel-titulo" aria-hidden="true">{t.idioma}</span>
+    <div class="selector" data-selector>
+      <button
+        class="sel-boton"
+        type="button"
+        aria-expanded="false"
+        aria-controls="testimonios-idiomas"
+        aria-label={`${t.selector}: Original`}
+        data-label={t.selector}
+      >
+        <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d={GLOBO}></path>
+        </svg>
+        <span class="sel-valor">Original</span>
+        <svg class="trazo sel-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d={ABAJO}></path>
+        </svg>
+      </button>
+      <div class="sel-caja" id="testimonios-idiomas">
+        <ul class="sel-lista" aria-label={t.selector}>
+          {
+            OPCIONES.map((o, j) => (
+              <li style={`--j:${j}`}>
+                <button
+                  class="sel-opcion"
+                  type="button"
+                  lang={o.lang}
+                  data-valor={o.value}
+                  aria-pressed={String(o.value === "original")}
+                >
+                  {o.bandera ? (
+                    <img
+                      class="sel-bandera"
+                      src={o.bandera}
+                      alt=""
+                      width="21"
+                      height="14"
+                      decoding="async"
+                      draggable="false"
+                    />
+                  ) : (
+                    <svg class="trazo sel-bandera" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d={GLOBO} />
+                    </svg>
+                  )}
+                  <span class="sel-nombre">{o.label}</span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <ul class="grilla" id="testimonios-grilla" role="list" data-idioma="original">
+    {
+      testimonios.map((t) => (
+        <li class="testimonio">
+          <figure class="t-card">
+            {t.versions.map((v) => (
+              <blockquote class="t-texto" lang={v.lang} data-original={v.original ? "" : undefined}>
+                <p>
+                  {v.parts.before}
+                  {v.parts.mark && <mark>{v.parts.mark}</mark>}
+                  {v.parts.after}
+                </p>
+              </blockquote>
+            ))}
+            <figcaption class="t-autor">
+              {t.photo ? (
+                <img
+                  class="t-foto"
+                  src={`/testimonios/${t.photo}`}
+                  alt=""
+                  width="48"
+                  height="48"
+                  loading="lazy"
+                  decoding="async"
+                  draggable="false"
+                />
+              ) : (
+                <span class="t-foto t-iniciales" aria-hidden="true">
+                  {t.initials}
+                </span>
+              )}
+              <span class="t-datos">
+                <span class="t-nombre">
+                  {t.nameHead}
+                  <span class="t-ultima">
+                    {t.nameLast}<img
+                      class="t-bandera"
+                      src={t.flag}
+                      alt={t.countryName}
+                      title={t.countryName}
+                      width="21"
+                      height="14"
+                      decoding="async"
+                      draggable="false"
+                    />
+                  </span>
+                </span>
+                <span class="t-cargo">{t.role ? `${t.role} · ${t.company}` : t.company}</span>
+              </span>
+            </figcaption>
+          </figure>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<script is:inline>
+  // Va en línea, justo después de la sección: esconde el selector y los
+  // testimonios antes de que se pinten (si no, entrando directo a
+  // #testimonios se verían un instante y después desaparecerían para
+  // animarse).
+  // Marca el selector y cada testimonio cuando entran en pantalla, un poco
+  // antes del borde de abajo. Los encadena: cada uno arranca STEP ms después
+  // del anterior, aunque entren juntos (en pantallas anchas, de a 2 o 3 por
+  // renglón) o se scrollee rápido. Los que ya quedaron arriba de la pantalla
+  // (recargar más abajo) se marcan sin esperar.
+  (() => {
+    const section = document.getElementById("testimonios");
+    if (!section || !("IntersectionObserver" in window)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const STEP = 150;
+    let free = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const now = performance.now();
+        entries
+          .filter((e) => e.isIntersecting || e.boundingClientRect.bottom < 0)
+          .sort((a, b) =>
+            a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+          )
+          .forEach((e) => {
+            let delay = 0;
+            if (e.isIntersecting) {
+              const start = Math.max(now, free);
+              delay = start - now;
+              free = start + STEP;
+            }
+            e.target.style.setProperty("--d", `${Math.round(delay)}ms`);
+            e.target.classList.add("is-in");
+            io.unobserve(e.target);
+          });
+      },
+      { rootMargin: "0px 0px -15% 0px" },
+    );
+
+    section.classList.add("is-armed");
+    section.querySelectorAll(".testimonios-barra, .testimonio").forEach((el) => io.observe(el));
+  })();
+</script>
+
+<script>
+  // El selector de idioma: la grilla muestra la versión elegida y la
+  // pastilla, su nombre. Como el del menú: con mouse se abre al pasar por
+  // encima (y se cierra un momento después de salir); al tocarlo, o con
+  // Enter, se abre y se cierra. Elegir un idioma lo cierra. También se
+  // cierra tocando afuera, con Escape o al salir con Tab.
+  const selector = document.querySelector<HTMLElement>("[data-selector]");
+  const grilla = document.querySelector<HTMLElement>("#testimonios-grilla");
+  const boton = selector?.querySelector<HTMLButtonElement>(".sel-boton");
+  const valor = boton?.querySelector<HTMLElement>(".sel-valor");
+
+  if (selector && grilla && boton && valor) {
+    const opciones = [...selector.querySelectorAll<HTMLButtonElement>(".sel-opcion")];
+    const conMouse = matchMedia("(hover: hover)");
+
+    const setAbierto = (open: boolean) => {
+      selector.classList.toggle("is-open", open);
+      boton.setAttribute("aria-expanded", String(open));
+    };
+
+    const elegir = (opcion: HTMLButtonElement) => {
+      grilla.dataset.idioma = opcion.dataset.valor;
+      opciones.forEach((o) => o.setAttribute("aria-pressed", String(o === opcion)));
+      valor.textContent = opcion.querySelector(".sel-nombre")?.textContent ?? "";
+      valor.lang = opcion.lang;
+      boton.setAttribute("aria-label", `${boton.dataset.label}: ${valor.textContent}`);
+    };
+
+    let cerrarLuego = 0;
+    selector.addEventListener("mouseenter", () => {
+      if (!conMouse.matches) return;
+      clearTimeout(cerrarLuego);
+      setAbierto(true);
+    });
+    selector.addEventListener("mouseleave", () => {
+      if (!conMouse.matches) return;
+      cerrarLuego = window.setTimeout(() => setAbierto(false), 150);
+    });
+
+    boton.addEventListener("click", () => {
+      if (conMouse.matches && selector.matches(":hover")) setAbierto(true);
+      else setAbierto(!selector.classList.contains("is-open"));
+    });
+
+    opciones.forEach((opcion) =>
+      opcion.addEventListener("click", () => {
+        elegir(opcion);
+        setAbierto(false);
+        boton.focus({ preventScroll: true });
+      }),
+    );
+
+    document.addEventListener("pointerdown", (event) => {
+      if (!selector.contains(event.target as Node)) setAbierto(false);
+    });
+    selector.addEventListener("focusout", (event) => {
+      const destino = event.relatedTarget as Node | null;
+      if (destino && !selector.contains(destino)) setAbierto(false);
+    });
+    selector.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !selector.classList.contains("is-open")) return;
+      setAbierto(false);
+      boton.focus();
+    });
+  }
+</script>
+
+<style>
+  /* Arriba, el espacio entre secciones lo da el final de "Proceso"; abajo,
+     el mismo espacio hasta el pie de página. Al llegar desde un link
+     (#testimonios), los testimonios quedan debajo de la barra fija de
+     arriba. Cada columna, hasta 420px: más ancha que el resto de las
+     secciones (1100px), así de a 3 los textos no quedan angostos. */
+  .testimonios {
+    --col-gap: clamp(8px, 2vw, 24px);
+    --ancho: calc(var(--cols) * 420px + (var(--cols) - 1) * var(--col-gap));
+    padding: 0 max(16px, 5vw) var(--space-section);
+    overflow-x: clip;
+    scroll-margin-top: calc(max(16px, 2.5vw) + 52px + 32px);
+  }
+
+  /* El título y debajo el selector, a la izquierda, alineados con el
+     comienzo de los textos. */
+  .testimonios-barra {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: var(--ancho);
+    margin: 0 auto clamp(4px, 1vw, 12px);
+    padding-inline: 24px;
+  }
+
+  /* "Idioma": chico y en gris, como un rótulo. */
+  .sel-titulo {
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  /* El selector, con el mismo estilo que el idioma del menú
+     (SiteMenu.astro): pastilla oscura con el mundo, el idioma elegido y la
+     flecha. Queda por encima de los testimonios: la lista se abre sobre
+     ellos. */
+  .selector {
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    z-index: 5;
+  }
+
+  .sel-boton {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 12px 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 11%, var(--bg));
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .sel-boton:hover {
+    background: color-mix(in oklab, var(--fg) 17%, var(--bg));
+  }
+
+  /* Como los otros botones: se compacta con el mouse encima. */
+  @media (hover: hover) {
+    .sel-boton:hover {
+      transform: scale(0.95);
+    }
+  }
+
+  .sel-boton:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .sel-boton:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .sel-boton svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+
+  .trazo path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sel-boton .sel-chev {
+    width: 18px;
+    height: 18px;
+    margin-left: -2px;
+    transition: rotate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .selector.is-open .sel-chev {
+    rotate: 180deg;
+  }
+
+  /* La lista, debajo y alineada a la izquierda. Aparece desde la pastilla:
+     desenfocada, un poco más chica y más arriba; los idiomas llegan uno
+     detrás del otro. Rápido al arrancar y lento al final. El espacio entre
+     las dos es parte de la lista (padding): el mouse baja sin que se
+     cierre. Cerrada, no se puede tocar ni enfocar. */
+  .sel-caja {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    padding-top: 8px;
+    visibility: hidden;
+    transition: visibility 0s linear 0.3s;
+  }
+
+  .selector.is-open .sel-caja {
+    visibility: visible;
+    transition: visibility 0s;
+  }
+
+  /* Un poco de aire entre los idiomas: los recuadros no se tocan. */
+  .sel-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    border-radius: 24px;
+    background: color-mix(in oklab, var(--fg) 11%, var(--bg));
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+    opacity: 0;
+    filter: blur(6px);
+    translate: 0 -8px;
+    scale: 0.96;
+    transform-origin: left top;
+    transition:
+      opacity 0.2s ease,
+      filter 0.2s ease,
+      translate 0.2s ease,
+      scale 0.2s ease;
+  }
+
+  .selector.is-open .sel-lista {
+    opacity: 1;
+    filter: blur(0);
+    translate: 0 0;
+    scale: 1;
+    transition:
+      opacity 0.45s var(--ease),
+      filter 0.45s var(--ease),
+      translate 0.55s var(--ease),
+      scale 0.55s var(--ease);
+  }
+
+  .sel-lista li {
+    opacity: 0;
+    filter: blur(4px);
+    translate: 0 -6px;
+    transition:
+      opacity 0.2s ease,
+      filter 0.2s ease,
+      translate 0.2s ease;
+  }
+
+  .selector.is-open .sel-lista li {
+    opacity: 1;
+    filter: blur(0);
+    translate: 0 0;
+    transition:
+      opacity 0.5s var(--ease) calc(0.06s + var(--j) * 0.05s),
+      filter 0.5s var(--ease) calc(0.06s + var(--j) * 0.05s),
+      translate 0.6s var(--ease) calc(0.06s + var(--j) * 0.05s);
+  }
+
+  /* Cada idioma: la bandera (o el mundo) a la izquierda y el nombre. Con el
+     mouse encima aparece su recuadro; el elegido lo tiene siempre, en
+     lima. */
+  .sel-opcion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 172px;
+    height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .sel-bandera {
+    width: 21px;
+    height: 14px;
+    flex: none;
+    border-radius: 3px;
+    user-select: none;
+  }
+
+  svg.sel-bandera {
+    height: 18px;
+  }
+
+  .sel-opcion:hover {
+    background: color-mix(in oklab, var(--fg) 12%, transparent);
+  }
+
+  .sel-opcion[aria-pressed="true"] {
+    background: color-mix(in oklab, var(--lima) 14%, transparent);
+    color: var(--lima);
+    font-weight: 700;
+  }
+
+  .sel-opcion[aria-pressed="true"]:hover {
+    background: color-mix(in oklab, var(--lima) 20%, transparent);
+  }
+
+  .sel-opcion:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sel-boton,
+    .sel-chev,
+    .sel-caja,
+    .sel-lista,
+    .sel-lista li {
+      transition: none !important;
+    }
+  }
+
+  /* Aparición: el selector y cada testimonio suben desenfocados (@keyframes
+     sube, de src/styles/global.css, como las etapas de "Cómo trabajamos").
+     Rápido al arrancar y lento al final. --d es la espera de cada uno, la
+     pone el script; hasta que los marca (.is-in), quedan invisibles. Al
+     terminar no queda nada de la animación (backwards, no both): si
+     quedara, el selector tendría su propia capa y su lista se abriría por
+     debajo de los testimonios. */
+  @media (prefers-reduced-motion: no-preference) {
+    .is-armed :is(.testimonios-barra, .testimonio):not(.is-in) {
+      opacity: 0;
+    }
+
+    :is(.testimonios-barra, .testimonio).is-in {
+      animation: sube 1.1s cubic-bezier(0.16, 1, 0.3, 1) var(--d) backwards;
+    }
+  }
+
+  /* Celular: uno debajo del otro. De a 3 recién desde 1200px; antes, de
+     a 2. */
+  .grilla {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--col-gap);
+    max-width: var(--ancho);
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 640px) {
+    .grilla {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .grilla {
+      grid-template-columns: repeat(var(--cols), 1fr);
+    }
+  }
+
+  .testimonio {
+    display: flex;
+  }
+
+  /* Sin recuadro: el relleno está siempre (transparente), así al aparecer
+     el recuadro con el mouse encima no se mueve nada. Ocupa todo el alto
+     del renglón: la foto va abajo de todo (ver .t-autor). */
+  .t-card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    margin: 0;
+    padding: 24px;
+    border-radius: 24px;
+    transition:
+      transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.25s ease,
+      box-shadow 0.35s ease;
+  }
+
+  /* De las tres versiones de cada texto, se ve solo la del idioma elegido
+     ("original": la que escribió cada uno). */
+  .t-texto {
+    display: none;
+    margin: 0 0 28px;
+    color: var(--muted);
+    font-size: clamp(1rem, 0.95rem + 0.25vw, 1.1rem);
+    line-height: 1.65;
+  }
+
+  .grilla[data-idioma="original"] .t-texto[data-original],
+  .grilla[data-idioma="es"] .t-texto[lang="es"],
+  .grilla[data-idioma="pt"] .t-texto[lang="pt"],
+  .grilla[data-idioma="en"] .t-texto[lang="en"] {
+    display: block;
+  }
+
+  .t-texto p {
+    margin: 0;
+  }
+
+  .t-texto mark {
+    background: none;
+    color: var(--azul);
+  }
+
+  /* Abajo de todo: en un mismo renglón, las fotos quedan alineadas. */
+  .t-autor {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: auto;
+  }
+
+  .t-foto {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    user-select: none;
+  }
+
+  /* Sin foto: las iniciales, en azul sobre un azul oscuro. */
+  .t-iniciales {
+    display: grid;
+    place-items: center;
+    background: color-mix(in oklab, var(--azul) 20%, var(--bg));
+    color: var(--azul);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .t-datos {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  /* El nombre y, pegada a la última palabra, la bandera (3:2), centrada con
+     las mayúsculas. */
+  .t-nombre {
+    color: var(--fg);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .t-ultima {
+    white-space: nowrap;
+  }
+
+  .t-bandera {
+    display: inline-block;
+    width: 21px;
+    height: 14px;
+    margin-left: 8px;
+    vertical-align: -2px;
+    border-radius: 3px;
+    user-select: none;
+  }
+
+  .t-cargo {
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  /* Con el mouse encima: se agranda, con su recuadro y una sombra. */
+  @media (hover: hover) {
+    .testimonio:hover .t-card {
+      transform: scale(1.05);
+      background: color-mix(in oklab, var(--fg) 7%, var(--bg));
+      box-shadow:
+        0 0 0 1px var(--line),
+        0 24px 48px -12px rgb(0 0 0 / 0.65);
+    }
+  }
+</style>

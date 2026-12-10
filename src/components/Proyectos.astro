@@ -1,0 +1,663 @@
+---
+// "Proyectos": debajo de los logos de la portada, lo que desarrollamos para
+// cada cliente (src/data/proyectos.ts). Sin título: se entiende sola, y el
+// botón de abajo lo dice ("Ver los N proyectos"). Para lectores de pantalla,
+// la sección se llama "Proyectos".
+// Cada proyecto va directo sobre el fondo: la captura del proyecto en un
+// marco finito, sin sombra (mientras no haya captura, el logo en color de la
+// empresa o su nombre), y debajo, chicos y alineados con el marco, el nombre
+// de la empresa y, en gris, su categoría y el año.
+// En pantallas anchas, de a dos por fila; en celular, de a una.
+// Cerrada, se ven las dos primeras filas: la de abajo, cortada y
+// difuminada (desenfocada y fundida con el fondo). Encima de lo
+// difuminado, el botón "Ver los N proyectos" (lima, como "Iniciar
+// proyecto", con la flecha de la web). Al tocarlo, la lista se
+// despliega y el botón baja con ella hasta el borde de abajo de la
+// pantalla, donde se queda mientras se recorren los proyectos (al final de
+// la lista se queda en su lugar). Pasa a decir "Ver menos": al tocarlo, la
+// lista se cierra y el botón vuelve a su lugar. Si se toca al final de la
+// lista, la página no sube: lo que sigue ("Cómo trabajamos") se queda donde
+// está y los proyectos se cierran por arriba. Si se toca en el medio, la
+// página primero sube hasta la sección. Los proyectos que aparecen al
+// desplegar entran subiendo a medida que llegan a la pantalla.
+// Cada tarjeta lleva a la página de su proyecto (src/components/Caso.astro).
+// Con "?todos" en la dirección (el botón "Ver todos los proyectos" de esas
+// páginas), la lista llega abierta.
+// Cerrada, las que quedan tapadas no se pueden alcanzar con el teclado.
+// Sin JS, todos los proyectos a la vista y sin botón. Con "reducir
+// movimiento", lo mismo que con JS pero sin animaciones.
+import { PROYECTOS, capturaDe, urlsDe } from "../data/proyectos";
+import { idiomaDe, type Textos } from "../lib/idioma";
+
+const idioma = idiomaDe(Astro.url);
+
+// En "ver", {n} es la cantidad de proyectos.
+const T: Textos<{ seccion: string; ver: string; menos: string; captura: string }> = {
+  es: {
+    seccion: "Proyectos",
+    ver: "Ver los {n} proyectos",
+    menos: "Ver menos",
+    captura: "Proyecto para",
+  },
+  en: {
+    seccion: "Projects",
+    ver: "See all {n} projects",
+    menos: "See less",
+    captura: "Project for",
+  },
+  pt: {
+    seccion: "Projetos",
+    ver: "Ver os {n} projetos",
+    menos: "Ver menos",
+    captura: "Projeto para",
+  },
+};
+const t = T[idioma];
+// La flecha del menú de arriba (src/components/SiteMenu.astro), para un
+// <svg viewBox="0 -960 960 960">: cerrado apunta a la derecha y abierto,
+// para arriba.
+const FLECHA =
+  "M480-496 340-356q-18 18-44 18t-44-18q-18-18-18-44t18-44l183-183q19-19 45-19t45 19l183 183q18 18 18 44t-18 44q-18 18-44 18t-44-18L480-496Z";
+const VER = t.ver.replace("{n}", String(PROYECTOS.length));
+---
+
+<section class="proyectos" id="proyectos" aria-label={t.seccion}>
+  <div class="proyectos-cuerpo">
+    <div class="proyectos-ventana" id="proyectos-lista">
+      <ul class="proyectos-lista" role="list">
+        {
+          PROYECTOS.map((p) => (
+            <li class="proyecto">
+              <a class="p-link" href={urlsDe(p)[idioma]}>
+                <div class="p-marco">
+                  <div class="p-pantalla fondo-proyecto">
+                    {p.imagen ? (
+                      <img
+                        class="p-captura"
+                        {...capturaDe(p.imagen)}
+                        sizes="(min-width: 1300px) 560px, (min-width: 760px) 44vw, 88vw"
+                        alt={`${t.captura} ${p.nombre}`}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : p.logo ? (
+                      <img class="p-logo" src={`/proyectos/logos/${p.logo}`} alt="" loading="lazy" decoding="async" />
+                    ) : (
+                      <span class="p-marca" aria-hidden="true">
+                        {p.nombre}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <h3 class="p-nombre">{p.nombre}</h3>
+                <p class="p-datos">
+                  {p.categoria[idioma]}, {p.fecha}
+                </p>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="proyectos-fade" aria-hidden="true">
+        <div class="fade-blur"></div>
+      </div>
+    </div>
+
+    <div class="proyectos-pie">
+      <button
+        class="proyectos-boton"
+        type="button"
+        aria-expanded="false"
+        aria-controls="proyectos-lista"
+        data-ver={VER}
+        data-menos={t.menos}
+      >
+        <span class="pb-texto">{VER}</span>
+        <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d={FLECHA}></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  // Va en línea, justo después de la sección: la cierra antes de que se
+  // pinte (si no, se verían todos los proyectos un instante).
+  (() => {
+    const section = document.getElementById("proyectos");
+    if (!section) return;
+    const ventana = section.querySelector(".proyectos-ventana");
+    const lista = section.querySelector(".proyectos-lista");
+    const boton = section.querySelector(".proyectos-boton");
+    const texto = boton.querySelector(".pb-texto");
+    const tarjetas = Array.from(lista.children);
+    const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    section.classList.add("is-armed");
+    if (quieto) section.classList.add("is-quieto");
+
+    // --- Entrada: los proyectos de las dos primeras filas aparecen al llegar
+    // con el scroll, encadenados (como las etapas de "Cómo trabajamos"). Los
+    // que aparecen al desplegar, cada uno al llegar a la pantalla.
+    const STEP = 220;
+    let libre = 0;
+    const marcar = (el, espera) => {
+      el.style.setProperty("--d", `${Math.round(espera)}ms`);
+      el.classList.add("is-in");
+    };
+    const entrada =
+      "IntersectionObserver" in window && !quieto
+        ? new IntersectionObserver(
+            (entries) => {
+              const ahora = performance.now();
+              entries
+                .filter((e) => e.isIntersecting || e.boundingClientRect.bottom < 0)
+                .sort((a, b) =>
+                  a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+                )
+                .forEach((e) => {
+                  let espera = 0;
+                  if (e.isIntersecting) {
+                    const desde = Math.max(ahora, libre);
+                    espera = desde - ahora;
+                    libre = desde + STEP;
+                  }
+                  marcar(e.target, espera);
+                  entrada.unobserve(e.target);
+                });
+            },
+            { rootMargin: "0px 0px -10% 0px" },
+          )
+        : null;
+    const mirar = (el) => (entrada ? entrada.observe(el) : el.classList.add("is-in"));
+
+    // --- Cerrada: la primera fila entera y un poco más de la mitad de la
+    // segunda. Lo difuminado empieza en el espacio entre las dos filas y el
+    // botón va a la mitad de lo difuminado.
+    let abierto = false;
+    let visibles = tarjetas.length;
+    let altoCerrado = 0;
+
+    const medir = () => {
+      const fila1 = tarjetas[0].offsetTop;
+      const fila2 = tarjetas.find((c) => c.offsetTop > fila1 + 1);
+      if (!fila2) {
+        section.classList.add("is-corta");
+        visibles = tarjetas.length;
+        return;
+      }
+      section.classList.remove("is-corta");
+      const fila3 = tarjetas.find((c) => c.offsetTop > fila2.offsetTop + 1);
+      visibles = fila3 ? tarjetas.indexOf(fila3) : tarjetas.length;
+      const hueco = fila2.offsetTop - (tarjetas[0].offsetTop + tarjetas[0].offsetHeight);
+      altoCerrado = Math.round(fila2.offsetTop + fila2.offsetHeight * 0.6);
+      const fade = altoCerrado - fila2.offsetTop + hueco;
+      section.style.setProperty("--fade-alto", `${Math.round(fade)}px`);
+      section.style.setProperty("--pie-subida", `${Math.round(fade * 0.45 + boton.offsetHeight / 2)}px`);
+      section.style.setProperty("--pie-alto", `${boton.offsetHeight}px`);
+      tarjetas.forEach((c, i) => {
+        c.classList.toggle("p-tarde", i >= visibles);
+        c.inert = !abierto && i >= visibles;
+      });
+    };
+
+    // Cambia el alto de la ventana con la transición de CSS; al terminar,
+    // listo() (por ejemplo, para dejarla en "auto").
+    const animarAlto = (hasta, listo) => {
+      ventana.style.height = `${ventana.offsetHeight}px`;
+      void ventana.offsetHeight;
+      ventana.style.height = `${hasta}px`;
+      if (quieto || ventana.offsetHeight === hasta) {
+        listo?.();
+        return;
+      }
+      const fin = (e) => {
+        if (e && (e.target !== ventana || e.propertyName !== "height")) return;
+        ventana.removeEventListener("transitionend", fin);
+        clearTimeout(reserva);
+        listo?.();
+      };
+      ventana.addEventListener("transitionend", fin);
+      const reserva = setTimeout(fin, 1400);
+    };
+
+    // El texto del botón cambia con su ancho animado.
+    const cambiarTexto = (nuevo) => {
+      const antes = boton.offsetWidth;
+      texto.textContent = nuevo;
+      if (quieto) return;
+      const despues = boton.offsetWidth;
+      boton.animate([{ width: `${antes}px` }, { width: `${despues}px` }], {
+        duration: 420,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      });
+      texto.animate([{ opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "blur(0)" }], {
+        duration: 420,
+        easing: "ease-out",
+      });
+    };
+
+    // Scrollea hasta y y espera a que termine.
+    const scrollear = (y) =>
+      new Promise((listo) => {
+        if (Math.abs(scrollY - y) < 2) return listo();
+        let calma;
+        const terminar = () => {
+          removeEventListener("scroll", alScroll);
+          clearTimeout(calma);
+          clearTimeout(tope);
+          listo();
+        };
+        const alScroll = () => {
+          clearTimeout(calma);
+          calma = setTimeout(terminar, 120);
+        };
+        const tope = setTimeout(terminar, 1600);
+        addEventListener("scroll", alScroll, { passive: true });
+        calma = setTimeout(terminar, 200);
+        scrollTo({ top: y, behavior: quieto ? "auto" : "smooth" });
+      });
+
+    // Mientras se cierra al final de la lista: la página acompaña, cuadro a
+    // cuadro, para que el final de la sección (y lo que sigue) no se mueva de
+    // la pantalla. Devuelve con qué avisar que la lista ya se cerró. Si la
+    // persona scrollea, se deja de acompañar.
+    const quedarse = (fondo) => {
+      const ajustar = () => {
+        const d = section.getBoundingClientRect().bottom - fondo;
+        if (Math.abs(d) >= 0.5) scrollTo({ top: scrollY + d, behavior: "instant" });
+      };
+      const EVENTOS = ["wheel", "touchstart", "keydown"];
+      const limite = performance.now() + 3000;
+      let cerrada = false;
+      let cortado = false;
+      let despues = 0;
+      const cortar = () => {
+        cortado = true;
+        EVENTOS.forEach((t) => removeEventListener(t, cortar));
+      };
+      const paso = () => {
+        if (cortado) return;
+        ajustar();
+        // Unos cuadros más después de cerrarse, por el margen del botón, que
+        // se anima a la par.
+        if (cerrada) despues++;
+        if (despues > 3 || performance.now() > limite) return cortar();
+        requestAnimationFrame(paso);
+      };
+      if (!quieto) {
+        EVENTOS.forEach((t) => addEventListener(t, cortar, { passive: true }));
+        requestAnimationFrame(paso);
+      }
+      return () => {
+        cerrada = true;
+        if (quieto) ajustar();
+      };
+    };
+
+    let ocupado = false;
+
+    const abrir = () => {
+      abierto = true;
+      section.classList.add("is-open");
+      boton.setAttribute("aria-expanded", "true");
+      cambiarTexto(boton.dataset.menos);
+      tarjetas.forEach((c) => (c.inert = false));
+      tarjetas.slice(visibles).forEach((c) => c.classList.remove("is-in"));
+      tarjetas.slice(visibles).forEach(mirar);
+      animarAlto(lista.offsetHeight, () => {
+        if (abierto) ventana.style.height = "auto";
+      });
+    };
+
+    const cerrar = async () => {
+      abierto = false;
+      medir();
+      boton.setAttribute("aria-expanded", "false");
+      // Al final de la lista (el botón ya está en su lugar, no siguiendo la
+      // pantalla), se cierra ahí mismo. Si no, primero la página sube hasta
+      // que se vea dónde va a quedar el botón.
+      const fondo = section.getBoundingClientRect().bottom;
+      const alFinal = fondo <= innerHeight;
+      if (!alFinal) {
+        const cuerpo = ventana.getBoundingClientRect().top + scrollY;
+        const destino = Math.max(0, cuerpo + altoCerrado + 48 - innerHeight);
+        if (scrollY > destino) await scrollear(destino);
+      }
+      cambiarTexto(boton.dataset.ver);
+      const cerrada = alFinal ? quedarse(fondo) : null;
+      section.classList.remove("is-open");
+      animarAlto(altoCerrado, () => {
+        cerrada?.();
+        if (!abierto) tarjetas.slice(visibles).forEach((c) => c.classList.remove("is-in"));
+      });
+    };
+
+    boton.addEventListener("click", async () => {
+      if (ocupado) return;
+      ocupado = true;
+      try {
+        if (abierto) await cerrar();
+        else abrir();
+      } finally {
+        ocupado = false;
+      }
+    });
+
+    // Al cambiar el ancho, la cantidad por fila puede cambiar: cerrada, se
+    // vuelve a medir y a cortar sin animación.
+    let ancho = innerWidth;
+    addEventListener("resize", () => {
+      if (innerWidth === ancho) return;
+      ancho = innerWidth;
+      if (abierto) return;
+      section.classList.add("sin-transicion");
+      ventana.style.height = "auto";
+      medir();
+      ventana.style.height = `${altoCerrado}px`;
+      void ventana.offsetHeight;
+      section.classList.remove("sin-transicion");
+    });
+
+    medir();
+    // Desde "Ver todos los proyectos" de la página de un proyecto
+    // (/?todos#proyectos), la lista llega ya abierta. Después se saca
+    // "?todos" de la dirección.
+    if (new URLSearchParams(location.search).has("todos")) {
+      abierto = true;
+      medir();
+      section.classList.add("is-open");
+      boton.setAttribute("aria-expanded", "true");
+      texto.textContent = boton.dataset.menos;
+      tarjetas.forEach(mirar);
+      history.replaceState(history.state, "", location.pathname + location.hash);
+    } else {
+      if (!section.classList.contains("is-corta")) ventana.style.height = `${altoCerrado}px`;
+      tarjetas.slice(0, visibles).forEach(mirar);
+    }
+  })();
+</script>
+
+<style>
+  /* Después de la portada: arriba, el espacio entre secciones contado desde
+     los logos, que ya dejan 48px abajo. Abajo no deja espacio: lo pone
+     "Cómo trabajamos" arriba suyo. Al llegar desde el menú (#proyectos), los
+     proyectos quedan justo debajo de la barra fija de arriba (la flecha mide
+     52px), con aire. */
+  .proyectos {
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    margin-top: calc(var(--space-section) - 48px);
+    padding: 0 max(16px, 5vw);
+    scroll-margin-top: calc(max(16px, 2.5vw) + 52px + 32px);
+  }
+
+  /* flow-root: los márgenes del botón quedan adentro (no se suman al de
+     arriba de "Cómo trabajamos"). */
+  .proyectos-cuerpo {
+    display: flow-root;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  .proyectos-ventana {
+    position: relative;
+    /* Que el navegador no corra la página por su cuenta cuando la lista
+       cambia de alto. */
+    overflow-anchor: none;
+  }
+
+  .proyectos-lista {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: clamp(32px, 3.4vw, 48px) clamp(16px, 2vw, 28px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 760px) {
+    .proyectos-lista {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .proyecto {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Toda la tarjeta es el link. Con el mouse encima, el marco se aclara y lo
+     de adentro se acerca un poco. */
+  .p-link {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    border-radius: 20px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .p-link:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 6px;
+  }
+
+  .p-pantalla > * {
+    transition: scale 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .p-link:hover .p-pantalla > * {
+    scale: 1.04;
+  }
+
+  /* Marco finito: unos pocos píxeles en el blanco de la marca, sin
+     sombra. */
+  .p-marco {
+    --borde: 4px;
+    --radio-marco: clamp(16px, 1.6vw, 20px);
+    padding: var(--borde);
+    border: 1px solid var(--blanco);
+    border-radius: var(--radio-marco);
+    background: var(--blanco);
+  }
+
+  .p-pantalla {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: calc(var(--radio-marco) - var(--borde) - 1px);
+  }
+
+  /* La pantalla del agente, entera y más chica, en el medio de su fondo. */
+  .p-captura {
+    width: 86%;
+    height: auto;
+    border-radius: 7px;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.08),
+      0 22px 48px -14px rgb(0 0 0 / 0.55);
+  }
+
+  /* Sin pantalla, el logo de la empresa, en blanco sobre el fondo. */
+  .p-logo {
+    width: 52%;
+    height: 34%;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
+  }
+
+  .p-marca {
+    padding: 0 8%;
+    color: var(--fg);
+    font-family: var(--f-fun);
+    font-size: clamp(1.4rem, 1rem + 1.6vw, 2.2rem);
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  /* Nombre y categoría: chicos y alineados con el borde del marco. */
+  .p-nombre,
+  .p-datos {
+    padding: 0 2px;
+    font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.05rem);
+    line-height: 1.35;
+  }
+
+  .p-nombre {
+    margin: 14px 0 0;
+    color: var(--fg);
+    font-family: var(--f-text);
+    font-weight: 600;
+  }
+
+  .p-datos {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  /* El botón y lo difuminado solo con JS. */
+  .proyectos-fade,
+  .proyectos-pie {
+    display: none;
+  }
+
+  /* --- Con JS. Cerrada, la ventana tiene el alto de la primera fila y algo
+     más de la mitad de la segunda (lo pone el script) y corta lo demás. */
+  .is-armed .proyectos-ventana {
+    overflow: hidden;
+    transition: height 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  /* Abierta, con la lista ya desplegada, no corta (así nada queda
+     escondido si cambia el ancho). */
+  .is-armed.is-open .proyectos-ventana {
+    overflow: clip;
+    overflow-clip-margin: 40px;
+  }
+
+  /* Lo difuminado: un degradé hasta el color de la página y, debajo, un
+     desenfoque que crece hacia abajo. */
+  .is-armed:not(.is-corta) .proyectos-fade {
+    display: block;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--fade-alto, 40%);
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--bg) 85%, transparent) 55%, var(--bg));
+    transition: opacity 0.6s ease;
+  }
+
+  .fade-blur {
+    position: absolute;
+    inset: 0;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%);
+    mask-image: linear-gradient(to bottom, transparent, #000 70%);
+  }
+
+  .is-open .proyectos-fade {
+    opacity: 0;
+  }
+
+  /* El botón. Cerrado, sube y queda encima de lo difuminado (el margen de
+     abajo devuelve lo que subió: lo que sigue arranca donde termina lo
+     difuminado). Abierto, va después de la lista y se queda pegado al borde
+     de abajo de la pantalla mientras se ve la lista: al desplegarse, baja
+     con ella hasta ahí. */
+  .is-armed:not(.is-corta) .proyectos-pie {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    justify-content: center;
+    margin-top: calc(var(--pie-subida, 96px) * -1);
+    margin-bottom: calc(var(--pie-subida, 96px) - var(--pie-alto, 50px));
+    pointer-events: none;
+    transition:
+      margin-top 0.9s cubic-bezier(0.65, 0, 0.35, 1),
+      margin-bottom 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .is-armed.is-open .proyectos-pie {
+    position: sticky;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    margin-top: 28px;
+    margin-bottom: 0;
+  }
+
+  /* Como "Iniciar proyecto" (el de la barra de arriba): píldora lima, letra
+     verde oscuro, sin borde ni sombra. La flecha es la del menú: cerrado
+     apunta a la derecha y abierto, para arriba (gira con un rebote, como en
+     el menú). */
+  .proyectos-boton {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 52px;
+    overflow: hidden;
+    padding: 0 18px 0 26px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font: 700 1.05rem / 1 var(--f-text);
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .proyectos-boton:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  .proyectos-boton:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .proyectos-boton:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .proyectos-boton svg {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    rotate: 90deg;
+    transition: rotate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .is-open .proyectos-boton svg {
+    rotate: 0deg;
+  }
+
+  /* Entrada: cada proyecto sube desenfocado al llegar a la pantalla. */
+  @media (prefers-reduced-motion: no-preference) {
+    .is-armed .proyecto:not(.is-in) {
+      opacity: 0;
+    }
+
+    .is-armed .proyecto.is-in {
+      animation: sube 0.8s var(--ease) var(--d, 0ms) backwards;
+    }
+  }
+
+  /* Al cambiar el ancho de la pantalla, el corte se rehace sin animar. */
+  .sin-transicion .proyectos-ventana,
+  .sin-transicion .proyectos-pie,
+  .is-quieto .proyectos-ventana,
+  .is-quieto .proyectos-pie,
+  .is-quieto .proyectos-fade {
+    transition: none;
+  }
+</style>

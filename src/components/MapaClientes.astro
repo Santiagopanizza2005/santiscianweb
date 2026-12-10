@@ -1,0 +1,412 @@
+---
+// Arriba de los testimonios: de dónde son los clientes. El mapa del mundo,
+// centrado y del ancho de los testimonios, con los países de los clientes
+// pintados en lima.
+// Con el mouse encima de un país de clientes, ese país se marca (los otros
+// se apagan un poco) y aparece un cartelito con su bandera, su nombre y
+// cuántos clientes hay ahí, que sigue al mouse mientras se mueve por el país:
+// con un poco de retraso y balanceándose de un lado al otro, como colgado.
+// Con el dedo: tocar un país muestra su cartelito; tocar fuera lo cierra.
+// Los lectores de pantalla no leen el mapa sino la misma información en
+// texto (el total y la lista de países), que no se ve.
+// Al llegar al mapa, los continentes aparecen uno por uno, de izquierda a
+// derecha y desenfocados; después los países de los clientes se encienden
+// uno detrás del otro.
+// Los datos, en src/data/clientes.ts; el dibujo, en src/lib/mapa.ts.
+import { CLIENTES } from "../data/clientes";
+import { LANG, idiomaDe, type Textos } from "../lib/idioma";
+import { ALTO, ANCHO, continenteDe, formaContinentes, formaDe } from "../lib/mapa";
+
+const idioma = idiomaDe(Astro.url);
+
+// {c}: el total de clientes; {p}: la cantidad de países.
+const TITULO: Textos = {
+  es: "{c} clientes en {p} países",
+  en: "{c} clients in {p} countries",
+  pt: "{c} clientes em {p} países",
+};
+
+// "1 cliente", "3 clientes".
+const CLIENTE: Textos<[string, string]> = {
+  es: ["cliente", "clientes"],
+  en: ["client", "clients"],
+  pt: ["cliente", "clientes"],
+};
+
+const total = CLIENTES.reduce((suma, c) => suma + c.clientes, 0);
+const titulo = TITULO[idioma].replace("{c}", String(total)).replace("{p}", String(CLIENTES.length));
+
+// Los países con más clientes primero; con los mismos, por nombre (en el
+// idioma de la página). En ese orden se encienden (k).
+const nombre = new Intl.DisplayNames([LANG[idioma]], { type: "region" });
+const lista = CLIENTES.map((c) => ({
+  ...c,
+  nombre: nombre.of(c.pais) ?? c.pais,
+  bandera: `/banderas/${c.pais.toLowerCase()}.svg`,
+  palabra: CLIENTE[idioma][c.clientes === 1 ? 0 : 1],
+  forma: formaDe(c.iso),
+  continente: continenteDe(c.iso),
+}))
+  .sort((a, b) => b.clientes - a.clientes || a.nombre.localeCompare(b.nombre, LANG[idioma]))
+  .map((p, k) => ({ ...p, k }));
+
+// Los continentes, cada uno con los demás países juntos en una forma; los
+// de los clientes van aparte, adentro de su continente.
+const continentes = formaContinentes(CLIENTES.map((c) => c.iso));
+---
+
+<div class="mapa" data-mapa>
+  <div class="solo-lectores">
+    <p id="mapa-titulo">{titulo}</p>
+    <ul aria-labelledby="mapa-titulo">
+      {
+        lista.map((p) => (
+          <li>
+            {p.nombre}: {p.clientes} {p.palabra}
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+
+  <!-- Un svg por continente, uno encima del otro (ver el CSS). -->
+  <div class="mapa-dibujo" aria-hidden="true">
+    {
+      continentes.map((c, i) => (
+        <svg
+          class="continente"
+          viewBox={`0 0 ${ANCHO} ${ALTO}`}
+          style={`--c:${i};transform-origin:${c.centro}`}
+          focusable="false"
+        >
+          <path class="tierra" d={c.forma} />
+          {lista
+            .filter((p) => p.continente === c.nombre)
+            .map((p) => (
+              <path
+                class="tierra es-cliente"
+                data-pais={p.pais}
+                data-nombre={p.nombre}
+                data-bandera={p.bandera}
+                data-cantidad={p.clientes}
+                data-palabra={p.palabra}
+                style={`--k:${p.k}`}
+                d={p.forma}
+              />
+            ))}
+        </svg>
+      ))
+    }
+  </div>
+
+  <!-- El cartelito: uno solo, que el script llena con el país de abajo del
+       mouse y lleva al lado del puntero. -->
+  <div class="mapa-tip" aria-hidden="true">
+    <span class="tip-pais">
+      <img class="tip-bandera" src={lista[0]?.bandera} alt="" width="21" height="14" draggable="false" />
+      <span class="tip-nombre"></span>
+    </span>
+    <span class="tip-clientes"><span class="tip-num"></span> <span class="tip-palabra"></span></span>
+  </div>
+</div>
+
+<script is:inline>
+  // Va en línea, justo después del mapa: lo deja listo para encenderse antes
+  // de que se pinte (si no, entrando directo a #testimonios se vería un
+  // instante y después se apagaría para animarse).
+  (() => {
+    const mapa = document.querySelector("[data-mapa]");
+    if (!mapa) return;
+
+    const tip = mapa.querySelector(".mapa-tip");
+    const tipBandera = tip.querySelector(".tip-bandera");
+    const tipNombre = tip.querySelector(".tip-nombre");
+    const tipNum = tip.querySelector(".tip-num");
+    const tipPalabra = tip.querySelector(".tip-palabra");
+    const paises = mapa.querySelectorAll(".es-cliente");
+    let activo = null;
+
+    // El cartelito sigue al puntero colgado de un resorte: va un poco
+    // atrás, se pasa un poquito y vuelve. Y se balancea: se inclina hacia
+    // donde va según lo rápido que se mueve de costado, con otro resorte más
+    // flojo que lo hace mecerse hacia un lado y hacia el otro hasta quedar
+    // derecho. Con "reducir movimiento", pegado al puntero y derecho.
+    // Va arriba a la derecha del puntero; si ahí no entra, a la izquierda o
+    // abajo (y viaja hasta el otro lado). Nunca se sale del mapa por los
+    // costados.
+    const AIRE = 16;
+    const POSICION = { k: 120, c: 13 }; // ~0,15s de retraso y un rebote chico
+    const BALANCEO = { k: 160, c: 7 }; // flojo: se mece un par de veces
+    const GIRO_MAX = 10; // grados
+    const GIRO_POR_VELOCIDAD = 0.018; // grados por cada px/s de costado
+    const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+    const pos = { x: 0, y: 0, vx: 0, vy: 0, giro: 0, vg: 0 };
+    let meta = { x: 0, y: 0 };
+    let cuadro = 0;
+    let antes = 0;
+    let ocultoDesde = -Infinity;
+
+    const pintar = () => {
+      tip.style.translate = `${pos.x}px ${pos.y}px`;
+      tip.style.rotate = `${pos.giro}deg`;
+    };
+
+    const paso = (ahora) => {
+      // Como mucho 1/30 s por paso: si la pestaña estuvo quieta, no salta.
+      const dt = Math.min((ahora - antes) / 1000, 1 / 30);
+      antes = ahora;
+      pos.vx += (POSICION.k * (meta.x - pos.x) - POSICION.c * pos.vx) * dt;
+      pos.vy += (POSICION.k * (meta.y - pos.y) - POSICION.c * pos.vy) * dt;
+      pos.x += pos.vx * dt;
+      pos.y += pos.vy * dt;
+      const giroMeta = Math.max(-GIRO_MAX, Math.min(GIRO_MAX, pos.vx * GIRO_POR_VELOCIDAD));
+      pos.vg += (BALANCEO.k * (giroMeta - pos.giro) - BALANCEO.c * pos.vg) * dt;
+      pos.giro += pos.vg * dt;
+      const llego =
+        Math.hypot(meta.x - pos.x, meta.y - pos.y) < 0.2 &&
+        Math.hypot(pos.vx, pos.vy) < 2 &&
+        Math.abs(pos.giro) < 0.05 &&
+        Math.abs(pos.vg) < 0.5;
+      if (llego) Object.assign(pos, { x: meta.x, y: meta.y, vx: 0, vy: 0, giro: 0, vg: 0 });
+      pintar();
+      cuadro = llego ? 0 : requestAnimationFrame(paso);
+    };
+
+    // deUna: aparece directo en su lugar (sin venir volando de donde
+    // estaba la última vez).
+    const mover = (e, deUna = false) => {
+      const caja = mapa.getBoundingClientRect();
+      const x = e.clientX - caja.left;
+      const y = e.clientY - caja.top;
+      const ancho = tip.offsetWidth;
+      const alto = tip.offsetHeight;
+      let izq = x + AIRE;
+      let arriba = y - alto - AIRE;
+      if (izq + ancho > caja.width) izq = x - ancho - AIRE;
+      if (arriba < 0) arriba = y + AIRE;
+      meta = { x: Math.max(0, izq), y: arriba };
+
+      if (deUna || quieto.matches) {
+        cancelAnimationFrame(cuadro);
+        cuadro = 0;
+        Object.assign(pos, { x: meta.x, y: meta.y, vx: 0, vy: 0, giro: 0, vg: 0 });
+        pintar();
+      } else if (!cuadro) {
+        antes = performance.now();
+        cuadro = requestAnimationFrame(paso);
+      }
+    };
+
+    const mostrar = (pais, e) => {
+      // De un país al de al lado, el cartelito sigue viaje; si estaba
+      // escondido, aparece en su lugar.
+      const aparece = !tip.classList.contains("is-visible") && performance.now() - ocultoDesde > 200;
+      activo = pais;
+      mapa.classList.add("hay-activo");
+      paises.forEach((p) => p.classList.toggle("is-activo", p === pais));
+      tipBandera.src = pais.dataset.bandera;
+      tipNombre.textContent = pais.dataset.nombre;
+      tipNum.textContent = pais.dataset.cantidad;
+      tipPalabra.textContent = pais.dataset.palabra;
+      mover(e, aparece);
+      tip.classList.add("is-visible");
+    };
+
+    const ocultar = () => {
+      activo = null;
+      ocultoDesde = performance.now();
+      mapa.classList.remove("hay-activo");
+      paises.forEach((p) => p.classList.remove("is-activo"));
+      tip.classList.remove("is-visible");
+    };
+
+    paises.forEach((pais) => {
+      pais.addEventListener("pointerenter", (e) => mostrar(pais, e));
+      pais.addEventListener("pointermove", mover);
+      // Con el dedo, el navegador "sale" del país apenas se levanta: ahí el
+      // cartelito queda hasta tocar otra cosa (abajo).
+      pais.addEventListener("pointerleave", (e) => {
+        if (e.pointerType !== "touch") ocultar();
+      });
+    });
+
+    document.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch" && activo && !e.target.closest?.(".es-cliente")) ocultar();
+    });
+
+    // Aparece cuando ya se ve la mitad del mapa, así se ven llegar los
+    // continentes. Si ya quedó arriba (recargar más abajo), directamente.
+    if (!("IntersectionObserver" in window)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    mapa.classList.add("is-armed");
+    const io = new IntersectionObserver(
+      ([entrada]) => {
+        if (entrada.intersectionRatio < 0.5 && entrada.boundingClientRect.bottom >= 0) return;
+        mapa.classList.add("is-in");
+        io.disconnect();
+        // Cuando terminó de encenderse el último país (ver el CSS: 0,9s +
+        // 0,14s por país + 1s), vuelve la transición corta del mouse.
+        setTimeout(() => mapa.classList.add("is-listo"), 1900 + paises.length * 140);
+      },
+      { threshold: [0, 0.5] },
+    );
+    io.observe(mapa);
+  })();
+</script>
+
+<style>
+  /* Centrado y del ancho de los testimonios. Hasta el selector de idioma
+     de los testimonios, el espacio de debajo de los títulos. */
+  .mapa {
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --tierra: color-mix(in oklab, var(--fg) 17%, var(--bg));
+    position: relative;
+    max-width: var(--ancho, 1100px);
+    margin: 0 auto var(--space-title);
+  }
+
+  .solo-lectores {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* El mapa: los países en gris, con los bordes del color del fondo (igual
+     de finos a cualquier tamaño), y los de los clientes en lima. Cada
+     continente es un svg del tamaño de todo el mapa, uno encima del otro,
+     para que aparezcan de a uno: el desenfoque (filter) anda en un svg
+     entero en todos los navegadores, no en las partes de adentro. Las capas
+     no toman el mouse: solo los países de los clientes. */
+  .mapa-dibujo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .continente {
+    grid-area: 1 / 1;
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+  }
+
+  .tierra {
+    fill: var(--tierra);
+    stroke: var(--bg);
+    stroke-width: 0.7;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .es-cliente {
+    fill: var(--lima);
+    pointer-events: visiblePainted;
+    transition: fill 0.2s ease;
+  }
+
+  .mapa.hay-activo .es-cliente:not(.is-activo) {
+    fill: color-mix(in oklab, var(--lima) 35%, var(--tierra));
+  }
+
+  /* El cartelito: un recuadro como el de los testimonios con el mouse
+     encima. Arriba, la bandera y el país; abajo, cuántos clientes, con el
+     número en lima y la letra de los títulos. Aparece y se va con un
+     fundido; mientras sigue al mouse, sin demora. */
+  .mapa-tip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 18px 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: color-mix(in oklab, var(--fg) 7%, var(--bg));
+    box-shadow: 0 20px 40px -14px rgb(0 0 0 / 0.7);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    scale: 0.94;
+    transition:
+      opacity 0.15s ease,
+      scale 0.25s var(--ease);
+  }
+
+  .mapa-tip.is-visible {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .tip-pais {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--fg);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .tip-bandera {
+    flex: none;
+    width: 21px;
+    height: 14px;
+    border-radius: 3px;
+  }
+
+  /* Alineado con el nombre del país (bandera de 21px y 10px de espacio). */
+  .tip-clientes {
+    padding-left: 31px;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .tip-num {
+    color: var(--lima);
+    font-family: var(--f-fun);
+    font-size: 1.15rem;
+  }
+
+  /* Al llegar, primero los continentes, uno por uno de izquierda a derecha:
+     cada uno crece desde su centro, de desenfocado y un poco más chico a
+     nítido, rápido al principio y frenando al final. Hasta que el script lo
+     marca (.is-in), no se ven.
+     Después los países de los clientes se encienden uno detrás del otro:
+     hasta .is-in quedan en gris; después pasan a lima con una transición
+     con demora, cada uno un poco después que el anterior, el primero cuando
+     ya llegaron casi todos los continentes. Una vez encendidos (.is-listo),
+     vuelve la transición corta del mouse. Con @keyframes no: Chrome no
+     resuelve el gris (var(--tierra)) dentro de la animación y los países
+     esperaban en negro. */
+  @media (prefers-reduced-motion: no-preference) {
+    .mapa.is-armed:not(.is-in) .continente {
+      opacity: 0;
+    }
+
+    .mapa.is-in .continente {
+      animation: mapa-continente 0.9s var(--ease) calc(var(--c) * 0.13s) backwards;
+    }
+
+    .mapa.is-armed:not(.is-in) .es-cliente {
+      fill: var(--tierra);
+    }
+
+    .mapa.is-in:not(.is-listo) .es-cliente {
+      transition: fill 1s var(--ease) calc(0.9s + var(--k) * 0.14s);
+    }
+  }
+
+  @keyframes mapa-continente {
+    from {
+      opacity: 0;
+      filter: blur(12px);
+      scale: 0.92;
+    }
+  }
+</style>

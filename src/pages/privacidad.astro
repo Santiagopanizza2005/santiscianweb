@@ -1,0 +1,340 @@
+---
+// Política de privacidad, en español: /privacidad/. En inglés
+// (/en/privacy/) y portugués (/pt/privacidade/) es la misma
+// (src/pages/en/privacy.astro y src/pages/pt/privacidade.astro).
+// Google la pide para la app que conecta la agenda con el calendario del
+// estudio: el link está en Google Cloud → Google Auth Platform →
+// Información de la marca (https://ublyo.com/privacidad/). Si esta página
+// cambia de dirección, hay que cambiarlo también ahí.
+// Cuenta lo que guarda la web: el formulario de contacto (src/lib/forms.ts),
+// los meets (src/pages/api/meet.ts) y el idioma elegido, en el navegador. Si
+// la web empieza a guardar otra cosa, va acá.
+import Base from "../layouts/Base.astro";
+import { aPortada, idiomaDe, type Textos } from "../lib/idioma";
+
+/** Esta página en cada idioma (para el menú de idiomas). */
+const ALTERNOS: Textos = { es: "/privacidad/", en: "/en/privacy/", pt: "/pt/privacidade/" };
+
+/** La política de Google para las apps que usan sus API. */
+const POLITICA_GOOGLE = "https://developers.google.com/terms/api-services-user-data-policy";
+
+/** Un párrafo con un link en el medio. */
+type ConLink = { antes: string; link: string; despues: string };
+
+const T: Textos<{
+  pestana: string;
+  titulo: string;
+  fecha: string;
+  intro: string;
+  datos: { titulo: string; contacto: string; meet: string; navegador: string };
+  uso: { titulo: string; texto: string };
+  servicios: { titulo: string; texto: string; supabase: string; google: string; vercel: string };
+  calendario: { titulo: string; texto: string; politica: ConLink };
+  tiempo: { titulo: string; texto: string };
+  derechos: { titulo: string; texto: ConLink };
+  cambios: { titulo: string; texto: string };
+}> = {
+  es: {
+    pestana: "Política de privacidad · Ublyo",
+    titulo: "Política de privacidad",
+    fecha: "Última actualización: 9 de diciembre de 2026",
+    intro:
+      "En Ublyo creamos agentes de IA para empresas. Aquí te contamos qué datos tuyos guardamos cuando nos escribes o agendas un meet desde esta web, para qué los usamos y cómo pedirnos que los borremos.",
+    datos: {
+      titulo: "Qué datos guardamos",
+      contacto:
+        "Si nos escribes desde el formulario de contacto: tu nombre, tu empresa, tu correo o tu WhatsApp y lo que nos cuentas de tu proyecto (el servicio, el presupuesto, la fecha y los detalles).",
+      meet: "Si agendas un meet: tu nombre, tu correo, tu empresa y de qué quieres hablar (si los escribes), el día y la hora que elegiste, tu zona horaria y el idioma de la página.",
+      navegador:
+        "En tu navegador, la web solo recuerda el idioma que elegiste. No usamos cookies de seguimiento ni herramientas de analítica o de publicidad.",
+    },
+    uso: {
+      titulo: "Para qué los usamos",
+      texto:
+        "Solo para responderte, preparar y hacer el meet y, si trabajamos juntos, para el proyecto. No los vendemos ni los usamos para publicidad.",
+    },
+    servicios: {
+      titulo: "Dónde quedan",
+      texto: "Usamos estos servicios, que guardan los datos por nosotros:",
+      supabase: "la base de datos donde quedan tus mensajes y tus meets.",
+      google: "nuestro Google Calendar, donde se crea el meet con su link de Google Meet. Google te envía la invitación a tu correo.",
+      vercel: "donde está publicada la web.",
+    },
+    calendario: {
+      titulo: "Google Calendar",
+      texto:
+        "La web se conecta solo al Google Calendar de Ublyo, con permiso de nuestra cuenta, para dos cosas: ver qué horarios tenemos ocupados, para no ofrecértelos, y crear el evento del meet con su link de Google Meet. No entra a tu cuenta de Google ni a tu calendario: la invitación te llega por correo y tú decides si la aceptas.",
+      politica: {
+        antes: "El uso y la transferencia de la información que Ublyo recibe de las API de Google cumplen con la ",
+        link: "Política de Datos del Usuario de los Servicios de las API de Google",
+        despues: ", incluidos los requisitos de Uso Limitado.",
+      },
+    },
+    tiempo: {
+      titulo: "Cuánto tiempo los guardamos",
+      texto: "Mientras los necesitemos para lo que nos pediste. Si quieres que los borremos antes, nos avisas y lo hacemos.",
+    },
+    derechos: {
+      titulo: "Ver, corregir o borrar tus datos",
+      texto: {
+        antes:
+          "En cualquier momento puedes pedirnos ver los datos que tenemos tuyos, corregirlos o borrarlos. Escríbenos desde el ",
+        link: "formulario de contacto",
+        despues: " y te respondemos.",
+      },
+    },
+    cambios: {
+      titulo: "Cambios",
+      texto: "Si cambiamos esta política, actualizamos esta página y la fecha de arriba.",
+    },
+  },
+  en: {
+    pestana: "Privacy policy · Ublyo",
+    titulo: "Privacy policy",
+    fecha: "Last updated: December 9, 2026",
+    intro:
+      "At Ublyo we build AI agents for businesses. Here's what data we keep when you write to us or book a Meet on this site, what we use it for, and how to ask us to delete it.",
+    datos: {
+      titulo: "What data we keep",
+      contacto:
+        "If you write to us through the contact form: your name, your company, your email or WhatsApp, and what you tell us about your project (the service, budget, date and details).",
+      meet: "If you book a Meet: your name, your email, your company and what you'd like to talk about (if you fill them in), the day and time you picked, your time zone and the page's language.",
+      navegador:
+        "In your browser, the site only remembers the language you chose. We don't use tracking cookies, analytics or advertising tools.",
+    },
+    uso: {
+      titulo: "What we use it for",
+      texto:
+        "Only to reply to you, to prepare and hold the Meet and, if we work together, for the project. We don't sell it or use it for advertising.",
+    },
+    servicios: {
+      titulo: "Where it's stored",
+      texto: "We use these services, which store the data on our behalf:",
+      supabase: "the database where your messages and Meets are kept.",
+      google: "our Google Calendar, where the Meet is created with its Google Meet link. Google sends the invite to your email.",
+      vercel: "where the site is hosted.",
+    },
+    calendario: {
+      titulo: "Google Calendar",
+      texto:
+        "The site connects only to Ublyo's Google Calendar, with our account's permission, for two things: seeing which times we're busy, so it doesn't offer them to you, and creating the Meet event with its Google Meet link. It doesn't access your Google account or your calendar: the invite arrives by email and you decide whether to accept it.",
+      politica: {
+        antes: "Ublyo's use and transfer of information received from Google APIs adheres to the ",
+        link: "Google API Services User Data Policy",
+        despues: ", including the Limited Use requirements.",
+      },
+    },
+    tiempo: {
+      titulo: "How long we keep it",
+      texto: "As long as we need it for what you asked us. If you'd like us to delete it sooner, let us know and we will.",
+    },
+    derechos: {
+      titulo: "See, correct or delete your data",
+      texto: {
+        antes: "At any time you can ask to see the data we have about you, correct it or delete it. Write to us through the ",
+        link: "contact form",
+        despues: " and we'll get back to you.",
+      },
+    },
+    cambios: {
+      titulo: "Changes",
+      texto: "If we change this policy, we'll update this page and the date above.",
+    },
+  },
+  pt: {
+    pestana: "Política de privacidade · Ublyo",
+    titulo: "Política de privacidade",
+    fecha: "Última atualização: 9 de dezembro de 2026",
+    intro:
+      "Na Ublyo criamos agentes de IA para empresas. Aqui contamos quais dados seus guardamos quando você nos escreve ou agenda um meet por este site, para que os usamos e como pedir que os apaguemos.",
+    datos: {
+      titulo: "Quais dados guardamos",
+      contacto:
+        "Se você nos escreve pelo formulário de contato: seu nome, sua empresa, seu e-mail ou WhatsApp e o que você conta sobre o seu projeto (o serviço, o orçamento, a data e os detalhes).",
+      meet: "Se você agenda um meet: seu nome, seu e-mail, sua empresa e sobre o que quer falar (se preencher), o dia e o horário que escolheu, seu fuso horário e o idioma da página.",
+      navegador:
+        "No seu navegador, o site só lembra o idioma que você escolheu. Não usamos cookies de rastreamento nem ferramentas de análise ou de publicidade.",
+    },
+    uso: {
+      titulo: "Para que os usamos",
+      texto:
+        "Só para responder a você, preparar e fazer o meet e, se trabalharmos juntos, para o projeto. Não os vendemos nem os usamos para publicidade.",
+    },
+    servicios: {
+      titulo: "Onde ficam",
+      texto: "Usamos estes serviços, que guardam os dados por nós:",
+      supabase: "o banco de dados onde ficam suas mensagens e seus meets.",
+      google: "nosso Google Agenda, onde o meet é criado com o link do Google Meet. O Google envia o convite para o seu e-mail.",
+      vercel: "onde o site está publicado.",
+    },
+    calendario: {
+      titulo: "Google Agenda",
+      texto:
+        "O site se conecta só ao Google Agenda da Ublyo, com permissão da nossa conta, para duas coisas: ver quais horários temos ocupados, para não oferecê-los a você, e criar o evento do meet com o link do Google Meet. Ele não acessa sua conta do Google nem sua agenda: o convite chega por e-mail e você decide se aceita.",
+      politica: {
+        antes: "O uso e a transferência, pela Ublyo, de informações recebidas das APIs do Google seguem a ",
+        link: "Política de Dados do Usuário dos Serviços de API do Google",
+        despues: ", incluindo os requisitos de Uso Limitado.",
+      },
+    },
+    tiempo: {
+      titulo: "Por quanto tempo os guardamos",
+      texto: "Enquanto precisarmos deles para o que você pediu. Se quiser que os apaguemos antes, é só avisar.",
+    },
+    derechos: {
+      titulo: "Ver, corrigir ou apagar seus dados",
+      texto: {
+        antes:
+          "A qualquer momento você pode pedir para ver os dados que temos sobre você, corrigi-los ou apagá-los. Escreva pelo ",
+        link: "formulário de contato",
+        despues: " e respondemos.",
+      },
+    },
+    cambios: {
+      titulo: "Mudanças",
+      texto: "Se mudarmos esta política, atualizamos esta página e a data acima.",
+    },
+  },
+};
+
+const t = T[idiomaDe(Astro.url)];
+const contacto = aPortada(Astro.url, "#contacto");
+---
+
+<Base title={t.pestana} alternos={ALTERNOS}>
+  <main class="privacidad">
+    <header>
+      <h1 class="privacidad-titulo">{t.titulo}</h1>
+      <p class="privacidad-fecha">{t.fecha}</p>
+      <p class="privacidad-intro">{t.intro}</p>
+    </header>
+
+    <section aria-labelledby="datos">
+      <h2 id="datos">{t.datos.titulo}</h2>
+      <ul>
+        <li>{t.datos.contacto}</li>
+        <li>{t.datos.meet}</li>
+      </ul>
+      <p>{t.datos.navegador}</p>
+    </section>
+
+    <section aria-labelledby="uso">
+      <h2 id="uso">{t.uso.titulo}</h2>
+      <p>{t.uso.texto}</p>
+    </section>
+
+    <section aria-labelledby="servicios">
+      <h2 id="servicios">{t.servicios.titulo}</h2>
+      <p>{t.servicios.texto}</p>
+      <ul>
+        <li><strong>Supabase</strong>: {t.servicios.supabase}</li>
+        <li><strong>Google</strong>: {t.servicios.google}</li>
+        <li><strong>Vercel</strong>: {t.servicios.vercel}</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="calendario">
+      <h2 id="calendario">{t.calendario.titulo}</h2>
+      <p>{t.calendario.texto}</p>
+      <p>
+        {t.calendario.politica.antes}<a href={POLITICA_GOOGLE} rel="noopener">{t.calendario.politica.link}</a>{
+          t.calendario.politica.despues
+        }
+      </p>
+    </section>
+
+    <section aria-labelledby="tiempo">
+      <h2 id="tiempo">{t.tiempo.titulo}</h2>
+      <p>{t.tiempo.texto}</p>
+    </section>
+
+    <section aria-labelledby="derechos">
+      <h2 id="derechos">{t.derechos.titulo}</h2>
+      <p>{t.derechos.texto.antes}<a href={contacto}>{t.derechos.texto.link}</a>{t.derechos.texto.despues}</p>
+    </section>
+
+    <section aria-labelledby="cambios">
+      <h2 id="cambios">{t.cambios.titulo}</h2>
+      <p>{t.cambios.texto}</p>
+    </section>
+  </main>
+</Base>
+
+<style>
+  /* Como la página de un proyecto (src/components/Caso.astro): el título
+     grande, los subtítulos en azul y el texto en una columna que se lee
+     cómoda. Arriba deja lugar para la barra del menú. */
+  .privacidad {
+    --barra: calc(max(16px, 2.5vw) + 52px);
+    width: min(100%, 880px);
+    margin: 0 auto;
+    padding: calc(var(--barra) + clamp(32px, 5vw, 64px)) max(16px, 5vw) 0;
+  }
+
+  .privacidad-titulo {
+    margin: 0;
+    font-size: clamp(2.75rem, 1.6rem + 4vw, 4.75rem);
+    overflow-wrap: anywhere;
+  }
+
+  .privacidad-fecha {
+    margin: 20px 0 0;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .privacidad-intro {
+    max-width: 62ch;
+    margin: 24px 0 0;
+    color: var(--muted);
+    font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+    line-height: 1.6;
+  }
+
+  .privacidad section {
+    margin-top: clamp(48px, 6vw, 80px);
+  }
+
+  .privacidad h2 {
+    margin: 0;
+    color: var(--azul);
+    font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  }
+
+  .privacidad section :is(p, li) {
+    max-width: 64ch;
+    color: color-mix(in oklab, var(--fg) 82%, var(--bg));
+    font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+    line-height: 1.7;
+  }
+
+  .privacidad section p,
+  .privacidad ul {
+    margin: 20px 0 0;
+  }
+
+  .privacidad ul {
+    padding-left: 1.25em;
+  }
+
+  .privacidad li + li {
+    margin-top: 10px;
+  }
+
+  .privacidad strong {
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  .privacidad a {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--fg) 35%, transparent);
+    text-underline-offset: 4px;
+    transition: text-decoration-color 0.15s ease;
+  }
+
+  .privacidad a:hover {
+    text-decoration-color: currentColor;
+  }
+</style>

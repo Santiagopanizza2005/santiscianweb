@@ -1,0 +1,589 @@
+---
+// "Proceso": las cuatro etapas de un proyecto, en orden, con cuánto dura cada
+// una (días promedio): Investigación, Diseño UI/UX, Desarrollo y Testeo.
+// Va después de los proyectos; luego vienen los testimonios. Arriba, el
+// título "Cómo trabajamos", centrado y en azul como el de la portada, y debajo
+// un subtítulo en gris.
+// Una línea de tiempo: círculos lima numerados unidos por una línea
+// punteada. En pantallas anchas, las cuatro etapas lado a lado; en tablet, de
+// a dos; en celular, una debajo de la otra con la línea bajando a la
+// izquierda.
+// El testeo lleva la marca "Sistema propio" (el tester lo desarrollé yo), al
+// lado de su número: así los nombres de las cuatro quedan a la misma altura.
+// Aparece al llegar con el scroll. Primero el título y el subtítulo, con los
+// mismos efectos que los de la portada (src/lib/palabras.ts): las palabras
+// del título llegan mezcladas desde los costados y las del subtítulo se
+// "escriben". Después, etapa por etapa (el número, la línea hacia la
+// siguiente y el texto), todo desenfocado al principio, rápido al arrancar y
+// lento al final. Sin JS o con "reducir movimiento", todo quieto y a la
+// vista.
+
+import { idiomaDe, type Textos } from "../lib/idioma";
+import { palabrasEscritas, palabrasMezcladas } from "../lib/palabras";
+
+interface Paso {
+  name: string;
+  days: string;
+  desc: string;
+  /** Marca chica al lado del número. */
+  tag?: string;
+}
+
+// nombreMax: lo que mide el nombre más largo, en veces la letra (Titan One).
+// En pantallas anchas, si no entra en su columna, los cuatro nombres se
+// achican juntos hasta que entre (ver .paso-name). Si cambia un nombre, hay
+// que volver a medirlo.
+const T: Textos<{ titulo: string; subtitulo: string; nota: string; nombreMax: number; pasos: Paso[] }> = {
+  es: {
+    titulo: "Cómo trabajamos",
+    subtitulo: "Un equipo chico, dedicado a tu proyecto en cada paso.",
+    nombreMax: 7.38,
+    nota: "Plazos promedio: cada proyecto es distinto.",
+    pasos: [
+      {
+        name: "Investigación",
+        days: "5 a 8 días",
+        desc: "Analizamos cómo trabaja tu empresa y encontramos dónde conviene implementar un agente de IA.",
+      },
+      {
+        name: "Diseño UI/UX",
+        days: "7 a 10 días",
+        desc: "Diseñamos cómo se ve y cómo se usa el agente, antes de programar nada.",
+      },
+      {
+        name: "Desarrollo",
+        days: "21 a 50 días",
+        desc: "Programamos el agente y lo conectamos con las herramientas que ya usa tu equipo.",
+      },
+      {
+        name: "Testeo",
+        days: "3 a 5 días",
+        desc: "Nuestro tester pone tu sistema bajo estrés para encontrar y corregir todos los errores antes de la entrega.",
+        tag: "Sistema propio",
+      },
+    ],
+  },
+  en: {
+    titulo: "How we work",
+    subtitulo: "A small team, dedicated to your project at every step.",
+    nombreMax: 7.15,
+    nota: "Average timelines: every project is different.",
+    pasos: [
+      {
+        name: "Research",
+        days: "5 to 8 days",
+        desc: "We analyze how your company works and find where an AI agent makes the most sense.",
+      },
+      {
+        name: "UI/UX Design",
+        days: "7 to 10 days",
+        desc: "We design how the agent looks and how it’s used, before writing any code.",
+      },
+      {
+        name: "Development",
+        days: "21 to 50 days",
+        desc: "We build the agent and connect it to the tools your team already uses.",
+      },
+      {
+        name: "Testing",
+        days: "3 to 5 days",
+        desc: "Our tester puts your system under stress to find and fix every bug before delivery.",
+        tag: "In-house system",
+      },
+    ],
+  },
+  pt: {
+    titulo: "Como trabalhamos",
+    subtitulo: "Uma equipe pequena, dedicada ao seu projeto em cada etapa.",
+    nombreMax: 9.49,
+    nota: "Prazos médios: cada projeto é diferente.",
+    pasos: [
+      {
+        name: "Pesquisa",
+        days: "5 a 8 dias",
+        desc: "Analisamos como sua empresa trabalha e encontramos onde vale a pena implementar um agente de IA.",
+      },
+      {
+        name: "Design UI/UX",
+        days: "7 a 10 dias",
+        desc: "Desenhamos como o agente vai ser e como vai ser usado, antes de programar qualquer coisa.",
+      },
+      {
+        name: "Desenvolvimento",
+        days: "21 a 50 dias",
+        desc: "Programamos o agente e o conectamos às ferramentas que sua equipe já usa.",
+      },
+      {
+        name: "Testes",
+        days: "3 a 5 dias",
+        desc: "Nosso tester coloca seu sistema sob estresse para encontrar e corrigir todos os erros antes da entrega.",
+        tag: "Sistema próprio",
+      },
+    ],
+  },
+};
+const t = T[idiomaDe(Astro.url)];
+const PASOS = t.pasos;
+
+// Otra semilla que la del título de la portada: otra mezcla.
+const tituloPalabras = palabrasMezcladas(t.titulo, 271828);
+const [subPalabras] = palabrasEscritas([t.subtitulo]);
+---
+
+<section class="proceso" id="proceso" aria-labelledby="proceso-title" style={`--nombre-max:${t.nombreMax}`}>
+  <header class="proceso-head">
+    <h2 class="proceso-title" id="proceso-title">
+      {
+        tituloPalabras.map((palabra) => (
+          <>
+            <span class="palabra-mezclada" style={palabra.style}>
+              {palabra.text}
+            </span>{" "}
+          </>
+        ))
+      }
+    </h2>
+    <p class="proceso-sub">
+      {
+        subPalabras.map(({ word, i }) => (
+          <>
+            <span class="palabra-escrita" style={`--i:${i}`}>
+              {word}
+            </span>{" "}
+          </>
+        ))
+      }
+    </p>
+  </header>
+  <ol class="pasos" role="list">
+    {
+      PASOS.map((paso, i) => (
+        <li class:list={["paso", { "has-tag": paso.tag }]}>
+          <span class="paso-num" aria-hidden="true">
+            {i + 1}
+          </span>
+          {paso.tag && <span class="paso-tag">{paso.tag}</span>}
+          <div class="paso-body">
+            <h3 class="paso-name">{paso.name}</h3>
+            <p class="paso-days">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M12 7.5V12l3 2" />
+              </svg>
+              {paso.days}
+            </p>
+            <p class="paso-desc">{paso.desc}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+  <p class="proceso-note">{t.nota}</p>
+</section>
+
+<script is:inline>
+  // Va en línea, justo después de la sección: esconde las etapas antes de
+  // que se pinten (si no, entrando directo a #proceso se verían un instante
+  // y después desaparecerían para animarse).
+  // Marca el título, cada etapa y la nota de abajo cuando entran en
+  // pantalla, un poco antes del borde de abajo. Los encadena: cada uno
+  // arranca STEP ms después del anterior, aunque entren juntos (en pantallas
+  // anchas entran las cuatro etapas a la vez) o se scrollee rápido. Después
+  // del título, HEAD ms: las etapas arrancan con el subtítulo casi escrito. Las que ya quedaron arriba de la
+  // pantalla (recargar más abajo) se marcan sin esperar.
+  (() => {
+    const section = document.getElementById("proceso");
+    if (!section || !("IntersectionObserver" in window)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const STEP = 450;
+    const HEAD = 900;
+    let free = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const now = performance.now();
+        entries
+          .filter((e) => e.isIntersecting || e.boundingClientRect.bottom < 0)
+          .sort((a, b) =>
+            a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+          )
+          .forEach((e) => {
+            let delay = 0;
+            if (e.isIntersecting) {
+              const start = Math.max(now, free);
+              delay = start - now;
+              free = start + (e.target.classList.contains("proceso-head") ? HEAD : STEP);
+            }
+            e.target.style.setProperty("--d", `${Math.round(delay)}ms`);
+            e.target.classList.add("is-in");
+            io.unobserve(e.target);
+          });
+      },
+      { rootMargin: "0px 0px -15% 0px" },
+    );
+
+    section.classList.add("is-armed");
+    section.querySelectorAll(".proceso-head, .paso, .proceso-note").forEach((el) => io.observe(el));
+  })();
+</script>
+
+<style>
+  /* Es otro tema que los proyectos: arriba y abajo (hasta los
+     testimonios), el espacio entre secciones. Va como margen arriba para
+     que, al llegar desde el menú (#proceso), el título quede justo debajo de
+     la barra fija de arriba (la flecha mide 52px), con aire. */
+  .proceso {
+    --num: 52px;
+    --gap: clamp(20px, 2.4vw, 32px);
+    margin-top: var(--space-section);
+    padding: 0 max(16px, 5vw) var(--space-section);
+    scroll-margin-top: calc(max(16px, 2.5vw) + 52px + 32px);
+    /* Las palabras del título entran por los costados: sin scroll
+       horizontal. */
+    overflow-x: clip;
+  }
+
+  /* Título y subtítulo, centrados a lo ancho. Hasta las etapas, el
+     espacio de título a contenido. */
+  .proceso-head {
+    margin: 0 auto var(--space-title);
+    text-align: center;
+  }
+
+  /* Más grande que los nombres de las etapas, más chico que el título de la
+     portada. */
+  .proceso-title {
+    margin: 0;
+    color: var(--azul);
+    font-size: clamp(2.25rem, 1.6rem + 2.2vw, 3.25rem);
+    text-wrap: balance;
+  }
+
+  .proceso-sub {
+    max-width: 30em;
+    margin: 12px auto 0;
+    color: var(--muted);
+    font-size: clamp(1.05rem, 0.98rem + 0.3vw, 1.2rem);
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  /* El ancho de siempre (hasta 1100px menos los márgenes). En celular, una
+     etapa debajo de la otra. */
+  .pasos {
+    display: grid;
+    gap: 0 var(--gap);
+    max-width: calc(1100px - 2 * max(16px, 5vw));
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Celular: número a la izquierda, texto a la derecha. La marca va arriba
+     del nombre, a la altura del número. */
+  .paso {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--num) 1fr;
+    grid-template-areas: "num body";
+    align-content: start;
+    gap: 0 18px;
+    padding-bottom: 36px;
+  }
+
+  .paso.has-tag {
+    grid-template-areas:
+      "num tag"
+      ". body";
+  }
+
+  .paso-num {
+    grid-area: num;
+  }
+
+  .paso-tag {
+    grid-area: tag;
+    align-self: center;
+    justify-self: start;
+  }
+
+  .paso-body {
+    grid-area: body;
+  }
+
+  .paso:last-child {
+    padding-bottom: 0;
+  }
+
+  /* Línea punteada que une cada número con el siguiente: en celular baja
+     por la izquierda, del borde de un círculo al del otro. */
+  .paso:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--num) + 8px);
+    bottom: 8px;
+    left: calc(var(--num) / 2 - 1px);
+    border-left: 2px dashed color-mix(in oklab, var(--lima) 45%, transparent);
+  }
+
+  /* Tablet: de a dos. La línea va de lado, solo entre los dos de cada fila. */
+  @media (min-width: 700px) {
+    .pasos {
+      grid-template-columns: 1fr 1fr;
+      /* Menos que del título a las etapas: las filas son un mismo grupo. */
+      row-gap: 40px;
+    }
+
+    /* El número arriba (con la marca a su derecha) y el texto debajo. */
+    .paso,
+    .paso.has-tag {
+      grid-template-columns: var(--num) 1fr;
+      grid-template-areas:
+        "num tag"
+        "body body";
+      column-gap: 12px;
+      padding-bottom: 0;
+    }
+
+    .paso:not(:last-child)::before {
+      content: none;
+    }
+
+    .paso:nth-child(odd)::before {
+      content: "";
+      top: calc(var(--num) / 2 - 1px);
+      bottom: auto;
+      left: calc(var(--num) + 12px);
+      width: calc(100% + var(--gap) - var(--num) - 24px);
+      border-left: 0;
+      border-top: 2px dashed color-mix(in oklab, var(--lima) 45%, transparent);
+    }
+  }
+
+  /* Pantallas anchas: las cuatro lado a lado, la línea de corrido. */
+  @media (min-width: 1000px) {
+    .pasos {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .paso:not(:last-child)::before {
+      content: "";
+      top: calc(var(--num) / 2 - 1px);
+      bottom: auto;
+      left: calc(var(--num) + 12px);
+      width: calc(100% + var(--gap) - var(--num) - 24px);
+      border-left: 0;
+      border-top: 2px dashed color-mix(in oklab, var(--lima) 45%, transparent);
+    }
+  }
+
+  /* Círculo lima con el número en verde oscuro, como el botón principal. */
+  .paso-num {
+    display: grid;
+    place-items: center;
+    width: var(--num);
+    height: var(--num);
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-family: var(--f-fun);
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  /* En celular el nombre queda a la altura del medio del círculo (con la
+     marca, debajo de ella). */
+  .paso-body {
+    padding-top: 10px;
+  }
+
+  .has-tag .paso-body {
+    padding-top: 8px;
+  }
+
+  @media (min-width: 700px) {
+    .paso-body,
+    .has-tag .paso-body {
+      padding-top: 24px;
+    }
+  }
+
+  .paso-name {
+    margin: 0;
+    font-size: clamp(1.5rem, 1.3rem + 0.6vw, 1.85rem);
+  }
+
+  /* Desde tablet el nombre ocupa todo el ancho de su etapa: si el más largo
+     (--nombre-max, con un 2 % de aire) no entra, la letra se achica hasta
+     que entre. Pasa con "Desenvolvimento" en pantallas anchas. */
+  @media (min-width: 700px) {
+    .paso {
+      container-type: inline-size;
+    }
+
+    .paso-name {
+      font-size: min(clamp(1.5rem, 1.3rem + 0.6vw, 1.85rem), 100cqi / (var(--nombre-max) * 1.02));
+    }
+  }
+
+  /* "Sistema propio": pastilla azul chica, con la letra del texto. */
+  .paso-tag {
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: var(--azul);
+    color: var(--azul-oscuro);
+    font-family: var(--f-text);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* Cuánto dura: con un reloj, en lima. */
+  .paso-days {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 6px 12px 6px 9px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--lima) 12%, transparent);
+    color: var(--lima);
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .paso-days svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .paso-desc {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  /* Aclara los plazos de las etapas: va pegada a ellas (espacio chico), no
+     como algo aparte. A la izquierda, alineada con el borde de la línea de
+     tiempo (mismo ancho que la lista de etapas). */
+  .proceso-note {
+    max-width: calc(1100px - 2 * max(16px, 5vw));
+    margin: 28px auto 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: left;
+    text-wrap: balance;
+  }
+
+  @media (min-width: 700px) {
+    .proceso-note {
+      margin-top: 40px;
+    }
+  }
+
+  /* Aparición: primero el título y el subtítulo, como en la portada (ver
+     "Texto que aparece" en src/styles/global.css), con la misma distancia
+     entre los dos. Después, en cada etapa, primero el número (desde chico),
+     después la línea que se dibuja hacia la siguiente etapa y el texto que
+     sube (@keyframes sube, de src/styles/global.css), todo desenfocado al
+     principio. Curva expo: arranca rápido y termina lento. --d es la espera
+     de cada parte (título, etapa), la pone el script. Hasta que el script
+     la marca (.is-in), cada parte queda invisible. */
+  @media (prefers-reduced-motion: no-preference) {
+    .proceso {
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .is-armed .paso:not(.is-in) :is(.paso-num, .paso-tag, .paso-name, .paso-days, .paso-desc),
+    .is-armed .paso:not(.is-in)::before,
+    .is-armed .proceso-note:not(.is-in) {
+      opacity: 0;
+    }
+
+    .proceso-head {
+      --t-title: var(--d, 0s);
+      --t-desc: calc(var(--d, 0s) + 0.75s);
+    }
+
+    .paso.is-in .paso-num {
+      animation: paso-pop 0.9s var(--ease) var(--d) both;
+    }
+
+    .paso.is-in::before {
+      animation: paso-line-down 1s var(--ease) calc(var(--d) + 0.15s) both;
+    }
+
+    .paso.is-in .paso-name {
+      animation: sube 1.1s var(--ease) calc(var(--d) + 0.1s) both;
+    }
+
+    .paso.is-in .paso-tag {
+      animation: sube 1.1s var(--ease) calc(var(--d) + 0.16s) both;
+    }
+
+    .paso.is-in .paso-days {
+      animation: sube 1.1s var(--ease) calc(var(--d) + 0.18s) both;
+    }
+
+    .paso.is-in .paso-desc {
+      animation: sube 1.1s var(--ease) calc(var(--d) + 0.26s) both;
+    }
+
+    .proceso-note.is-in {
+      animation: sube 1.1s var(--ease) var(--d) both;
+    }
+  }
+
+  /* En tablet y pantallas anchas la línea va de lado. */
+  @media (prefers-reduced-motion: no-preference) and (min-width: 700px) {
+    .paso.is-in::before {
+      animation-name: paso-line-right;
+    }
+  }
+
+  @keyframes paso-pop {
+    from {
+      opacity: 0;
+      filter: blur(10px);
+      transform: scale(0.4);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+  }
+
+  @keyframes paso-line-down {
+    from {
+      opacity: 0;
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      opacity: 1;
+      clip-path: inset(0);
+    }
+  }
+
+  @keyframes paso-line-right {
+    from {
+      opacity: 0;
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      opacity: 1;
+      clip-path: inset(0);
+    }
+  }
+</style>

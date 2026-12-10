@@ -1,81 +1,74 @@
 ---
 import Base from "../layouts/Base.astro";
-import About from "../components/About.astro";
-import ContactModal from "../components/ContactModal.astro";
-import JoinModal from "../components/JoinModal.astro";
-import Logo from "../components/Logo.astro";
-import NewsletterModal from "../components/NewsletterModal.astro";
-import StoreListing from "../components/StoreListing.astro";
-import { APPS } from "../data/apps";
-import { DISCORD_ICON_PATH, DISCORD_URL } from "../lib/discord";
+import Contacto from "../components/Contacto.astro";
+import Faq from "../components/Faq.astro";
+import LogosEmpresas from "../components/LogosEmpresas.astro";
+import Proceso from "../components/Proceso.astro";
+import Proyectos from "../components/Proyectos.astro";
+import Servicios from "../components/Servicios.astro";
+import Testimonios from "../components/Testimonios.astro";
+import { idiomaDe, type Textos } from "../lib/idioma";
+import { palabrasEscritas, palabrasMezcladas } from "../lib/palabras";
+import { PROJECT_HREF, PROJECT_ICON_PATH, PROJECT_ICON_VIEWBOX, PROJECT_LABEL } from "../lib/project";
 
-// "hispana" y el mundo van unidos (espacio que no corta, U+00A0): el mundo
-// nunca queda solo en un renglón.
-const TITLE = "Construyendo la comunidad #1 de desarrolladores de habla hispana\u00A0🌎";
-// El logo va pegado antes de esta palabra: entra con ella y nunca quedan en
-// renglones distintos.
-const LOGO_BEFORE = "desarrolladores";
-// Corte de emergencia (guion invisible, U+00AD): con la letra de la web
-// "desarrolladores" siempre entra entera; solo se corta si la letra no carga
-// y la de reemplazo es más ancha, para que no se salga de la pantalla.
-const SOFT_HYPHENS: Record<string, string> = {
-  desarrolladores: "desarro\u00ADlladores",
+// Esta página es la portada de los tres idiomas (src/pages/en y pt la
+// repiten): los textos salen según la dirección.
+const idioma = idiomaDe(Astro.url);
+
+// - titulo: sin el punto final (va en lima).
+// - desc: dos renglones fijos, el de arriba un poco más largo que el de
+//   abajo. En celulares angostos no entran: ahí el corte se esconde y el
+//   texto se reparte solo (ver .desc-break). "de IA" va unido (espacio que no
+//   corta, U+00A0): "IA" nunca queda sola al principio de un renglón.
+// - linea: lo que mide el renglón más largo del título, en veces la letra
+//   (el carrusel de logos mide eso). En celular, lineaCel con la letra que
+//   llena el ancho (ancho / divCel, un 2,5 % más que lineaCel). Medidas con
+//   la letra Titan One: si cambia el título, hay que volver a medirlas.
+//   También el ancho desde el que entra el renglón de arriba de desc (ver
+//   .desc-break).
+const T: Textos<{ titulo: string; desc: string[]; linea: number; lineaCel: number; divCel: number }> = {
+  es: {
+    titulo: "Tu próximo empleado no va a ser un humano",
+    desc: ["Ayudamos a las empresas a sumar empleados de\u00A0IA que", "mejoran la productividad de cualquier equipo."],
+    linea: 12.3,
+    lineaCel: 9.17,
+    divCel: 9.4,
+  },
+  en: {
+    titulo: "Your next employee won’t be human",
+    desc: ["We help companies add AI\u00A0employees that", "boost the productivity of any team."],
+    linea: 10.82,
+    lineaCel: 8.57,
+    divCel: 8.78,
+  },
+  pt: {
+    titulo: "Seu próximo funcionário não vai ser humano",
+    desc: ["Ajudamos empresas a incorporar funcionários de\u00A0IA que", "aumentam a produtividade de qualquer equipe."],
+    linea: 13.5,
+    lineaCel: 8.69,
+    divCel: 8.91,
+  },
 };
-const DESC =
-  "Un lugar para aprender, compartir proyectos y crecer junto a otros desarrolladores que hablan tu idioma.";
+const t = T[idioma];
+const TITLE = t.titulo;
+const DESC = t.desc;
 
-// Pseudo-random con semilla fija: el "desorden" es el mismo en cada carga y en
-// el build. Cambiar la semilla da otra mezcla.
-const seeded = (start: number) => {
-  let seed = start;
-  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-};
-const rand = seeded(123456);
-
-// Cada palabra del título entra desde un lado distinto, girada y desenfocada,
-// en un orden mezclado, y se acomoda en su lugar.
-const titleWords = TITLE.split(" ").map((text) => {
-  const side = rand() < 0.5 ? -1 : 1;
-  const x = Math.round(side * (60 + rand() * 100));
-  const y = Math.round((rand() * 2 - 1) * 48);
-  const r = Math.round((rand() * 2 - 1) * 16);
-  const d = (rand() * 0.35).toFixed(2);
-  return { text, style: `--x:${x}px;--y:${y}px;--r:${r}deg;--d:${d}s` };
-});
-
-const descWords = DESC.split(" ");
-
-// Orden del carrusel de apps de abajo de la portada.
-const STORE = [APPS.date, APPS.onesec, APPS.cocoroco];
-
-// Línea de tiempo del carrusel, en "pantallas" de scroll. 0 es cuando la
-// sección llega arriba y queda fija; empieza un poco antes (START) para que la
-// primera app ya venga entrando mientras se va la portada.
-// ENTER: la primera entra desde la derecha. HOLD: pausa con la app quieta en
-// el centro (el scroll no la mueve: así se nota dónde frenar). MOVE: la del
-// centro se va a la izquierda mientras entra la siguiente.
-const TIMELINE = { start: -0.35, enter: 0.8, hold: 0.7, move: 1 };
-const { start, enter, hold, move } = TIMELINE;
-// Cuántas pantallas queda fija la sección (hasta el final de la última pausa).
-const PIN = start + enter + STORE.length * hold + (STORE.length - 1) * move;
-// "Mis apps" del menú lleva al medio de la pausa de la primera app.
-const ANCHOR = start + enter + hold / 2;
+// Las palabras del título entran mezcladas desde los costados y las de la
+// descripción se "escriben" una detrás de la otra: los mismos efectos que
+// "Cómo trabajamos" (ver src/lib/palabras.ts).
+const titleWords = palabrasMezcladas(TITLE);
+const descLines = palabrasEscritas(DESC);
 ---
 
 <Base>
   <main>
-    <section class="hero">
+    <section class="hero" style={`--linea:${t.linea};--linea-cel:${t.lineaCel};--div-cel:${t.divCel}`}>
       <h1 class="hero-title">
         {
           titleWords.map((word, i) => (
             <>
-              <span class="w" style={word.style}>
-                {word.text === LOGO_BEFORE && (
-                  <span class="title-logo">
-                    <Logo size="1.15em" label="" />
-                  </span>
-                )}
-                {SOFT_HYPHENS[word.text] ?? word.text}
+              <span class="palabra-mezclada" style={word.style}>
+                {word.text}
                 {i === titleWords.length - 1 && <span class="punto">.</span>}
               </span>{" "}
             </>
@@ -84,187 +77,52 @@ const ANCHOR = start + enter + hold / 2;
       </h1>
       <p class="hero-desc">
         {
-          descWords.map((word, i) => (
+          descLines.map((words, line) => (
             <>
-              <span class="dw" style={`--i:${i}`}>
-                {word}
-              </span>{" "}
+              {line > 0 && <br class="desc-break" />}
+              {words.map(({ word, i }) => (
+                <>
+                  <span class="palabra-escrita" style={`--i:${i}`}>
+                    {word}
+                  </span>{" "}
+                </>
+              ))}
             </>
           ))
         }
       </p>
-      <a class="btn-join" href={DISCORD_URL} data-open-modal="join-modal" data-join-anchor>
-        <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path fill="currentColor" d={DISCORD_ICON_PATH}></path>
+      <a class="btn-join" href={PROJECT_HREF} data-join-anchor>
+        <svg class="btn-icon" viewBox={PROJECT_ICON_VIEWBOX} aria-hidden="true" focusable="false">
+          <path fill="currentColor" d={PROJECT_ICON_PATH}></path>
         </svg>
-        <span class="btn-label">Únete</span>
+        <span class="btn-label">{PROJECT_LABEL[idioma]}</span>
       </a>
-    </section>
 
-    <!-- Carrusel de apps: la sección es alta y adentro una pantalla queda fija
-         mientras las apps pasan de derecha a izquierda, de a una. -->
-    <section
-      class="apps"
-      aria-roledescription="carrusel"
-      aria-label="Mis apps"
-      data-apps
-      data-timeline={JSON.stringify(TIMELINE)}
-      style={`--pin:${PIN};--anchor:${ANCHOR}`}
-    >
-      <span class="apps-anchor" id="apps" aria-hidden="true"></span>
-      <div class="apps-stage">
-        <div class="apps-track" data-apps-track>
-          {STORE.map((app, i) => <StoreListing app={app} index={i} total={STORE.length} />)}
-        </div>
+      <div class="hero-bottom">
+        <LogosEmpresas />
       </div>
     </section>
-
-    <About />
+    <Proyectos />
+    <Proceso />
+    <Testimonios />
+    <Servicios />
+    <Contacto />
+    <Faq />
   </main>
-  <JoinModal />
-  <NewsletterModal />
-  <ContactModal />
 </Base>
-
-<script>
-  // Carrusel de apps movido por el scroll. Sin JS o con "reducir movimiento"
-  // las apps quedan una debajo de la otra, sin nada fijo.
-  const scene = document.querySelector<HTMLElement>("[data-apps]");
-  const stage = scene?.querySelector<HTMLElement>(".apps-stage");
-  const track = scene?.querySelector<HTMLElement>("[data-apps-track]");
-
-  if (scene && stage && track) {
-    const slides = [...track.querySelectorAll<HTMLElement>("[data-slide]")];
-    const { start, enter, hold, move } = JSON.parse(scene.dataset.timeline!) as Record<
-      string,
-      number
-    >;
-    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
-    // Entre app y app: arranca y frena suave, al llegar al centro "se apoya".
-    const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
-    // La primera: entra rápido (para que no quede la pantalla vacía cuando se
-    // va la portada) y frena al llegar.
-    const easeOut = (x: number) => 1 - (1 - x) ** 3;
-
-    // Posición del carrusel según t (pantallas scrolleadas desde que la sección
-    // quedó fija): -1 = la primera todavía afuera a la derecha, 0 = la primera
-    // en el centro, 0.5 = a mitad de camino entre la primera y la segunda…
-    const position = (t: number) => {
-      let at = start;
-      if (t <= at) return -1;
-      if (t < at + enter) return -1 + easeOut((t - at) / enter);
-      at += enter;
-      for (let i = 0; i < slides.length; i++) {
-        if (t < at + hold || i === slides.length - 1) return i;
-        at += hold;
-        if (t < at + move) return i + ease((t - at) / move);
-        at += move;
-      }
-      return slides.length - 1;
-    };
-
-    // Dónde está (en pantallas) el medio de la pausa de cada app.
-    const holdMiddle = (i: number) => start + enter + i * (hold + move) + hold / 2;
-
-    // Recorrido en arco (∩): cada app sale de la esquina de abajo a la
-    // derecha, sube hasta el centro y se va hacia la esquina de abajo a la
-    // izquierda, inclinándose según el lado, como en una rueda.
-    // p = qué tan lejos del centro está (-1 izquierda, 0 centro, 1 derecha).
-    const TILT = 16; // grados de inclinación en las esquinas
-    const DROP = 0.65; // cuánto baja en las esquinas (parte del alto de pantalla)
-    let size = { W: 0, H: 0, w: 0, h: 0 };
-
-    const measure = () => {
-      const inners = slides.map((slide) => slide.querySelector<HTMLElement>(".listing-inner")!);
-      size = {
-        W: stage.clientWidth,
-        H: stage.clientHeight,
-        w: Math.max(...inners.map((el) => el.offsetWidth)),
-        h: Math.max(...inners.map((el) => el.offsetHeight)),
-      };
-    };
-
-    const place = (p: number) => {
-      const { W, H, w, h } = size;
-      const tilt = (TILT * Math.PI) / 180;
-      // En las esquinas, la ficha (ya inclinada) queda justo afuera de la pantalla.
-      const reach = W / 2 + (w * Math.cos(tilt) + h * Math.sin(tilt)) / 2 + 24;
-      const x = p * reach;
-      const y = p * p * H * DROP;
-      return `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(p * TILT).toFixed(2)}deg)`;
-    };
-
-    const render = () => {
-      const unit = stage.offsetHeight || window.innerHeight;
-      const t = -scene.getBoundingClientRect().top / unit;
-      const pos = position(t);
-      slides.forEach((slide, i) => {
-        const p = i - pos;
-        slide.style.transform = place(p);
-        slide.style.setProperty("--d", Math.min(1, Math.abs(p)).toFixed(3));
-      });
-    };
-
-    const onResize = () => {
-      measure();
-      onScroll();
-    };
-
-    let queued = false;
-    const onScroll = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
-        render();
-      });
-    };
-
-    // Con el teclado (Tab) a una app que no está en el centro: se baja hasta
-    // su pausa para que se vea lo que tiene el foco.
-    const onFocus = (event: FocusEvent) => {
-      const i = slides.findIndex((slide) => slide.contains(event.target as Node));
-      if (i < 0) return;
-      const unit = stage.offsetHeight || window.innerHeight;
-      const top = scene.getBoundingClientRect().top + window.scrollY;
-      if (Math.abs(position(-scene.getBoundingClientRect().top / unit) - i) < 0.01) return;
-      window.scrollTo({ top: top + holdMiddle(i) * unit, behavior: "instant" });
-    };
-
-    const setup = () => {
-      const on = !reduceMotion.matches;
-      scene.classList.toggle("is-carousel", on);
-      if (on) {
-        window.addEventListener("scroll", onScroll, { passive: true });
-        window.addEventListener("resize", onResize);
-        track.addEventListener("focusin", onFocus);
-        measure();
-        render();
-      } else {
-        window.removeEventListener("scroll", onScroll);
-        window.removeEventListener("resize", onResize);
-        track.removeEventListener("focusin", onFocus);
-        slides.forEach((slide) => {
-          slide.style.removeProperty("transform");
-          slide.style.removeProperty("--d");
-        });
-      }
-    };
-
-    reduceMotion.addEventListener("change", setup);
-    setup();
-    // Con la tipografía ya cargada las fichas pueden cambiar de alto.
-    document.fonts?.ready.then(() => scene.classList.contains("is-carousel") && onResize());
-  }
-</script>
 
 <style>
   .hero {
-    /* Línea de tiempo de la entrada: título → subtítulo → botón. */
+    /* Línea de tiempo de la entrada: título → subtítulo → botón. Las
+       palabras del título y del subtítulo se animan con los efectos de
+       src/styles/global.css ("Texto que aparece"). */
     --t-title: 0.1s;
     --t-desc: 0.85s;
     --t-btn: 1.4s;
+    /* Letra del título y ancho de su renglón más largo, en veces la letra
+       (--linea, de cada idioma): el carrusel de logos mide eso. */
+    --title-size: clamp(2rem, 1.1rem + 3.8vw, 4.75rem);
+    --title-line: var(--linea);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -276,6 +134,25 @@ const ANCHOR = start + enter + hold / 2;
     text-align: center;
     /* Las palabras entran por los costados: sin scroll horizontal. */
     overflow-x: clip;
+  }
+
+  /* Título, subtítulo y botón, centrados a lo alto de la pantalla; el
+     carrusel de logos, abajo de todo. Arriba y abajo de ese bloque hay dos
+     espacios que crecen igual (el de abajo lleva el carrusel al fondo). En
+     una pantalla baja, el de abajo nunca es más chico que el carrusel: el
+     bloque sube y no se pisan. */
+  .hero::before {
+    content: "";
+    flex: 1 0 0;
+  }
+
+  .hero-bottom {
+    display: flex;
+    flex: 1 0 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    align-self: stretch;
   }
 
   /* En celular, márgenes justos para que el título aproveche el ancho. El
@@ -291,33 +168,29 @@ const ANCHOR = start + enter + hold / 2;
     margin: 0;
     max-width: 22ch;
     color: var(--azul);
-    font-size: clamp(2rem, 1.1rem + 3.8vw, 4.75rem);
+    font-size: var(--title-size);
     line-height: 1.02;
     text-wrap: balance;
   }
 
-  /* En celular, lo más grande que entra en 4 renglones de varias palabras:
-     "Construyendo la / comunidad #1 de / </> desarrolladores / de habla
-     hispana 🌎." El más largo, el último, mide 10.6 veces la letra: con
-     ancho / 10.8 llena el ancho en cualquier celular (sin el tope de 22ch,
-     que acá cortaría antes). Tope de 40px, lo mismo que da la medida de
-     escritorio a los 600px. */
+  /* En celular, lo más grande que entra en 3 renglones de varias palabras
+     ("Tu próximo / empleado no va / a ser un humano."): el más largo
+     (--linea-cel, de cada idioma) llena el ancho con ancho / --div-cel, en
+     cualquier celular (sin el tope de 22ch, que acá cortaría antes). Tope
+     de 40px, lo mismo que da la medida de escritorio a los 600px. */
   @media (max-width: 600px) {
+    .hero {
+      --title-size: min(100cqi / var(--div-cel), 2.5rem);
+      --title-line: var(--linea-cel);
+    }
+
     .hero-title {
       max-width: none;
-      font-size: min(100cqi / 10.8, 2.5rem);
     }
   }
 
   .punto {
     color: var(--lima);
-  }
-
-  /* Logo dentro del título, a la altura de las letras. */
-  .title-logo {
-    display: inline-block;
-    margin-right: 0.18em;
-    vertical-align: -0.02em;
   }
 
   /* Espaciado: título → subtítulo 24px, subtítulo → botón 40px. */
@@ -327,12 +200,29 @@ const ANCHOR = start + enter + hold / 2;
     color: var(--muted);
     font-size: clamp(1rem, 0.9rem + 0.4vw, 1.2rem);
     line-height: 1.55;
-    text-wrap: pretty;
+    /* Renglones parejos, sin una palabra suelta al final. */
+    text-wrap: balance;
   }
 
-  .w,
-  .dw {
-    display: inline-block;
+  /* El renglón de arriba mide 26.1 veces la letra (en inglés 19.7, en
+     portugués 26.0): entra desde 466px de ancho (357px, 464px). Más
+     angosto, el texto se reparte solo. */
+  @media (max-width: 465px) {
+    .desc-break:lang(es) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 356px) {
+    .desc-break:lang(en) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 463px) {
+    .desc-break:lang(pt) {
+      display: none;
+    }
   }
 
   .btn-join {
@@ -384,61 +274,7 @@ const ANCHOR = start + enter + hold / 2;
     flex: none;
   }
 
-  /* Carrusel de apps. Sin el script (o con "reducir movimiento") las apps van
-     una debajo de la otra; con .is-carousel la sección mide 1 + --pin
-     pantallas y la de adentro (.apps-stage) queda fija mientras tanto. */
-  .apps {
-    position: relative;
-  }
-
-  .apps-anchor {
-    position: absolute;
-    top: 0;
-  }
-
-  .is-carousel {
-    height: calc((1 + var(--pin)) * 100svh);
-  }
-
-  .is-carousel .apps-anchor {
-    top: calc(var(--anchor) * 100svh);
-  }
-
-  .is-carousel .apps-stage {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    height: 100svh;
-    /* clip (no hidden): las apps de los costados no se pueden "scrollear" a la
-       vista con el foco, eso lo maneja el script. */
-    overflow: clip;
-  }
-
-  /* Las apps, una encima de la otra ocupando la pantalla. El script mueve
-     cada una por el arco según el scroll. */
-  .is-carousel .apps-track {
-    position: relative;
-    height: 100%;
-  }
-
-  .is-carousel .apps-track > :global(.listing) {
-    position: absolute;
-    inset: 0;
-    will-change: transform;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
-    /* Título: palabras mezcladas que llegan de distintos lados y se ordenan. */
-    .w {
-      animation: word-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--t-title) + var(--d))
-        backwards;
-    }
-
-    /* Subtítulo: se "escribe" palabra por palabra, desenfocado. */
-    .dw {
-      animation: desc-in 0.45s ease-out calc(var(--t-desc) + var(--i) * 0.035s) backwards;
-    }
-
     /* Botón: círculo lima en el centro que se estira hacia los dos lados; el
        logo y el texto salen del centro desenfocados mientras se expande. */
     .btn-join {
@@ -455,30 +291,6 @@ const ANCHOR = start + enter + hold / 2;
     .btn-label {
       animation: btn-label-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--t-btn) + 0.36s)
         backwards;
-    }
-  }
-
-  @keyframes word-in {
-    from {
-      opacity: 0;
-      filter: blur(12px);
-      transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(0.8);
-    }
-    to {
-      opacity: 1;
-      filter: blur(0);
-      transform: none;
-    }
-  }
-
-  @keyframes desc-in {
-    from {
-      opacity: 0;
-      filter: blur(6px);
-    }
-    to {
-      opacity: 1;
-      filter: blur(0);
     }
   }
 

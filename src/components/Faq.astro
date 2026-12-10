@@ -1,0 +1,480 @@
+---
+// "Preguntas frecuentes": la última sección de la portada, debajo de
+// "Contacto" y antes del pie de página. Arriba, solo el título "FAQ’s",
+// centrado y en azul (igual en los tres idiomas). Debajo, las preguntas, una
+// debajo de la otra y compactas: cada una es un recuadro gris que se abre al
+// tocarlo y muestra la respuesta (un <details>: funciona sin JS). La primera
+// empieza abierta; abierta una, se cierran las demás (name="faq"). El signo
+// es un + grueso, de puntas apenas redondeadas como la "u" del logo, sin
+// fondo: al abrir, gira y queda como una cruz.
+// Abajo de todo, un link al formulario para quien no encontró su pregunta.
+// Las respuestas repiten lo que dicen las otras secciones (precios y plazos
+// de Servicios y Proceso, países del mapa de clientes): si cambia algo ahí,
+// hay que cambiarlo acá también, en los tres idiomas.
+// Aparece al llegar con el scroll, como "Contacto": el título con el efecto
+// de la portada (src/lib/palabras.ts) y las preguntas subiendo de a una. Sin JS o con "reducir movimiento", todo
+// quieto y a la vista.
+import { idiomaDe, type Textos } from "../lib/idioma";
+import { palabrasMezcladas } from "../lib/palabras";
+
+interface Pregunta {
+  pregunta: string;
+  respuesta: string;
+}
+
+// El título, igual en los tres idiomas.
+const TITULO = "FAQ’s";
+
+/** El signo + (20×20, de trazo): con el grosor y las puntas redondas de los
+ * otros íconos de la web (los del menú y los del formulario). Girado 45°,
+ * una cruz. */
+const SIGNO = "M10 3v14M3 10h14";
+
+const T: Textos<{
+  preguntas: Pregunta[];
+  /** Abajo de todo: "¿No encuentras tu pregunta?" + link al formulario. */
+  otra: string;
+  escribenos: string;
+}> = {
+  es: {
+    preguntas: [
+      {
+        pregunta: "¿Qué es un agente de IA?",
+        respuesta:
+          "Es un programa que hace por su cuenta tareas que hoy hace alguien de tu equipo: responder consultas, cargar datos, ordenar pedidos o preparar informes. Funciona conectado a las herramientas que ya usan, a cualquier hora.",
+      },
+      {
+        pregunta: "No sé qué tareas delegar. ¿Por dónde empiezo?",
+        respuesta:
+          "Por la consultoría: analizamos tu empresa, encontramos qué tareas conviene delegar a un agente y te entregamos un informe con cada una, cómo delegarla y propuestas de agentes para que elijas por cuál empezar. Cuesta US$ 499 (precio fijo) y lleva de 5 a 8 días.",
+      },
+      {
+        pregunta: "¿Cuánto cuesta un agente?",
+        respuesta:
+          "Depende de lo grande que sea lo que quieras delegar, así que cada desarrollo se cotiza antes de empezar. La consultoría tiene precio fijo (US$ 499) y el mantenimiento se paga por mes, según el tamaño y la complejidad del sistema.",
+      },
+      {
+        pregunta: "¿Cuánto tarda un proyecto?",
+        respuesta:
+          "Depende de cada proyecto. En promedio, la investigación lleva de 5 a 8 días; el diseño, de 7 a 10; el desarrollo, de 21 a 50, y el testeo, de 3 a 5.",
+      },
+      {
+        pregunta: "¿Funciona con las herramientas que ya usamos?",
+        respuesta:
+          "Sí: el agente se conecta a las herramientas que ya usa tu equipo, así no tienen que cambiar su forma de trabajar.",
+      },
+      {
+        pregunta: "¿Qué pasa después de la entrega?",
+        respuesta:
+          "Con el mantenimiento, nos encargamos de que siga funcionando: cubre cualquier error (en la base de datos, el servidor o el software), con monitoreo constante, tests automáticos cada cierto tiempo y un panel para ver cómo viene. La instalación es gratis. No incluye desarrollos nuevos: agregar o cambiar algo del sistema no entra en el plan.",
+      },
+      {
+        pregunta: "¿Pueden mantener un sistema que no hicieron ustedes?",
+        respuesta: "Sí. El mantenimiento sirve para sistemas que desarrollamos nosotros y también para sistemas externos.",
+      },
+      {
+        pregunta: "¿Cómo se paga?",
+        respuesta:
+          "La consultoría es un pago único. El desarrollo se paga por proyecto, según la cotización. El mantenimiento se cobra cada mes por débito automático, con tarjeta de crédito o débito, o con Mercado Pago en Argentina. No aceptamos transferencias.",
+      },
+      {
+        pregunta: "¿Trabajan con empresas de otros países?",
+        respuesta: "Sí. Trabajamos a distancia y ya tenemos clientes en varios países de América y Europa.",
+      },
+    ],
+    otra: "¿No encuentras tu pregunta?",
+    escribenos: "Escríbenos",
+  },
+  en: {
+    preguntas: [
+      {
+        pregunta: "What is an AI agent?",
+        respuesta:
+          "A program that handles, on its own, tasks someone on your team does today: answering questions, entering data, sorting orders or preparing reports. It works connected to the tools you already use, at any hour.",
+      },
+      {
+        pregunta: "I don’t know what to delegate. Where do I start?",
+        respuesta:
+          "With consulting: we analyze your company, find which tasks are worth delegating to an agent and give you a report with each one, how to delegate it and agent proposals so you can choose where to start. It costs $499 (fixed price) and takes 5 to 8 days.",
+      },
+      {
+        pregunta: "How much does an agent cost?",
+        respuesta:
+          "It depends on how much you want to delegate, so each development is quoted before we start. Consulting has a fixed price ($499) and maintenance is paid monthly, based on the size and complexity of the system.",
+      },
+      {
+        pregunta: "How long does a project take?",
+        respuesta:
+          "It depends on the project. On average, research takes 5 to 8 days; design, 7 to 10; development, 21 to 50; and testing, 3 to 5.",
+      },
+      {
+        pregunta: "Does it work with the tools we already use?",
+        respuesta:
+          "Yes: the agent connects to the tools your team already uses, so you don’t have to change the way you work.",
+      },
+      {
+        pregunta: "What happens after delivery?",
+        respuesta:
+          "With maintenance, we keep it running: it covers any error (in the database, the server or the software), with constant monitoring, automatic tests every so often and a dashboard to see how it’s doing. Installation is free. New development isn’t included: adding or changing features isn’t covered by the plan.",
+      },
+      {
+        pregunta: "Can you maintain a system you didn’t build?",
+        respuesta: "Yes. Maintenance works for systems we built and for external ones too.",
+      },
+      {
+        pregunta: "How do I pay?",
+        respuesta:
+          "Consulting is a one-time payment. Development is paid per project, based on the quote. Maintenance is charged automatically every month, by credit or debit card, or Mercado Pago in Argentina. We don’t accept bank transfers.",
+      },
+      {
+        pregunta: "Do you work with companies in other countries?",
+        respuesta: "Yes. We work remotely and already have clients in several countries across the Americas and Europe.",
+      },
+    ],
+    otra: "Can’t find your question?",
+    escribenos: "Write to us",
+  },
+  pt: {
+    preguntas: [
+      {
+        pregunta: "O que é um agente de IA?",
+        respuesta:
+          "É um programa que faz sozinho tarefas que hoje alguém da sua equipe faz: responder dúvidas, cadastrar dados, organizar pedidos ou preparar relatórios. Funciona conectado às ferramentas que vocês já usam, a qualquer hora.",
+      },
+      {
+        pregunta: "Não sei o que delegar. Por onde começo?",
+        respuesta:
+          "Pela consultoria: analisamos sua empresa, encontramos quais tarefas vale a pena delegar a um agente e entregamos um relatório com cada uma, como delegá-la e propostas de agentes para você escolher por onde começar. Custa US$ 499 (preço fixo) e leva de 5 a 8 dias.",
+      },
+      {
+        pregunta: "Quanto custa um agente?",
+        respuesta:
+          "Depende do tamanho do que você quer delegar, então cada desenvolvimento tem um orçamento antes de começar. A consultoria tem preço fixo (US$ 499) e a manutenção é paga por mês, conforme o tamanho e a complexidade do sistema.",
+      },
+      {
+        pregunta: "Quanto tempo leva um projeto?",
+        respuesta:
+          "Depende de cada projeto. Em média, a pesquisa leva de 5 a 8 dias; o design, de 7 a 10; o desenvolvimento, de 21 a 50; e os testes, de 3 a 5.",
+      },
+      {
+        pregunta: "Funciona com as ferramentas que já usamos?",
+        respuesta:
+          "Sim: o agente se conecta às ferramentas que sua equipe já usa, sem que vocês precisem mudar a forma de trabalhar.",
+      },
+      {
+        pregunta: "O que acontece depois da entrega?",
+        respuesta:
+          "Com a manutenção, cuidamos para que continue funcionando: cobre qualquer erro (no banco de dados, no servidor ou no software), com monitoramento constante, testes automáticos de tempos em tempos e um painel para acompanhar tudo. A instalação é grátis. Não inclui novos desenvolvimentos: adicionar ou mudar algo no sistema não entra no plano.",
+      },
+      {
+        pregunta: "Vocês mantêm um sistema que não desenvolveram?",
+        respuesta: "Sim. A manutenção vale para sistemas que nós desenvolvemos e também para sistemas externos.",
+      },
+      {
+        pregunta: "Como é o pagamento?",
+        respuesta:
+          "A consultoria é um pagamento único. O desenvolvimento é pago por projeto, conforme o orçamento. A manutenção é cobrada todo mês por débito automático, com cartão de crédito ou débito, ou Mercado Pago na Argentina. Não aceitamos transferências.",
+      },
+      {
+        pregunta: "Vocês trabalham com empresas de outros países?",
+        respuesta: "Sim. Trabalhamos a distância e já temos clientes em vários países da América e da Europa.",
+      },
+    ],
+    otra: "Não encontrou sua pergunta?",
+    escribenos: "Escreva para nós",
+  },
+};
+const t = T[idiomaDe(Astro.url)];
+
+// Otra semilla que las de los otros títulos: otra mezcla.
+const tituloPalabras = palabrasMezcladas(TITULO, 173205);
+---
+
+<section class="faq" id="faq" aria-labelledby="faq-title">
+  <header class="faq-head">
+    <h2 class="faq-title" id="faq-title">
+      {
+        tituloPalabras.map((palabra) => (
+          <>
+            <span class="palabra-mezclada" style={palabra.style}>
+              {palabra.text}
+            </span>{" "}
+          </>
+        ))
+      }
+    </h2>
+  </header>
+
+  <div class="faq-lista">
+    {
+      t.preguntas.map((p, i) => (
+        <details class="faq-item" name="faq" open={i === 0} style={`--i:${i}`}>
+          <summary class="faq-pregunta">
+            <span>{p.pregunta}</span>
+            <span class="faq-signo" aria-hidden="true">
+              <svg viewBox="0 0 20 20" focusable="false">
+                <path d={SIGNO} />
+              </svg>
+            </span>
+          </summary>
+          <div class="faq-respuesta">
+            <p>{p.respuesta}</p>
+          </div>
+        </details>
+      ))
+    }
+  </div>
+
+  <p class="faq-otra">
+    {t.otra}
+    <a href="#contacto">{t.escribenos}</a>
+  </p>
+</section>
+
+<script is:inline>
+  // Va en línea, justo después de la sección: esconde las preguntas antes de
+  // que se pinten (si no, entrando directo a #faq se verían un instante y
+  // después desaparecerían para animarse).
+  // Marca el título y la lista cuando entran en pantalla, un poco antes del
+  // borde de abajo; la lista, HEAD ms después del título si entran juntos.
+  // Si ya quedaron arriba de la pantalla (recargar más abajo), se marcan sin
+  // esperar. Las preguntas suben de a una (--i, en el CSS).
+  (() => {
+    const section = document.getElementById("faq");
+    if (!section || !("IntersectionObserver" in window)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const HEAD = 450;
+    let free = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const now = performance.now();
+        entries
+          .filter((e) => e.isIntersecting || e.boundingClientRect.bottom < 0)
+          .sort((a, b) =>
+            a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+          )
+          .forEach((e) => {
+            let delay = 0;
+            if (e.isIntersecting) {
+              const start = Math.max(now, free);
+              delay = start - now;
+              free = start + HEAD;
+            }
+            e.target.style.setProperty("--d", `${Math.round(delay)}ms`);
+            e.target.classList.add("is-in");
+            io.unobserve(e.target);
+          });
+      },
+      { rootMargin: "0px 0px -15% 0px" },
+    );
+
+    section.classList.add("is-armed");
+    section.querySelectorAll(".faq-head, .faq-lista, .faq-otra").forEach((el) => io.observe(el));
+  })();
+</script>
+
+<style>
+  /* Arriba, el espacio entre secciones lo da el final de "Contacto"; abajo,
+     el mismo espacio hasta el pie de página. Al llegar desde un link (#faq),
+     el título queda debajo de la barra fija de arriba. */
+  .faq {
+    padding: 0 max(16px, 5vw) var(--space-section);
+    scroll-margin-top: calc(max(16px, 2.5vw) + 52px + 32px);
+    /* Las palabras del título entran por los costados: sin scroll
+       horizontal. */
+    overflow-x: clip;
+    /* Para que la respuesta se abra y se cierre deslizándose (ver
+       ::details-content, abajo). */
+    interpolate-size: allow-keywords;
+  }
+
+  /* El título en azul, centrado, como en "Contacto". */
+  .faq-head {
+    margin: 0 auto var(--space-title);
+    text-align: center;
+  }
+
+  .faq-title {
+    margin: 0;
+    color: var(--azul);
+    font-size: clamp(2.25rem, 1.6rem + 2.2vw, 3.25rem);
+  }
+
+  /* Las preguntas, una debajo de la otra, juntas y centradas. */
+  .faq-lista {
+    display: grid;
+    gap: 8px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  /* Cada pregunta: un recuadro gris con un borde fino, como las tarjetas de
+     los servicios, pero compacto. Abierta, el borde un poco más claro. */
+  .faq-item {
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    transition: border-color 0.2s ease;
+  }
+
+  .faq-item[open] {
+    border-color: color-mix(in oklab, var(--fg) 22%, var(--bg));
+  }
+
+  /* La pregunta: a la izquierda el texto, a la derecha el signo +. */
+  .faq-pregunta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 13px 18px;
+    border-radius: 18px;
+    color: var(--fg);
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    list-style: none;
+    text-wrap: pretty;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .faq-pregunta::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-pregunta:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  @media (min-width: 700px) {
+    .faq-pregunta {
+      padding: 15px 22px;
+      font-size: 1rem;
+    }
+  }
+
+  /* El signo: un + azul, sin fondo (ver SIGNO). Abierto, gira hasta
+     quedar como una cruz, pasándose un poco y volviendo. Con el mouse
+     encima, un poco más claro. */
+  .faq-signo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--azul);
+    transition: color 0.2s ease;
+  }
+
+  .faq-signo svg {
+    width: 18px;
+    height: 18px;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.8;
+    stroke-linecap: round;
+    transition: rotate 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .faq-item[open] .faq-signo svg {
+    rotate: 45deg;
+  }
+
+  @media (hover: hover) {
+    .faq-pregunta:hover .faq-signo {
+      color: color-mix(in oklab, var(--azul) 75%, var(--blanco));
+    }
+  }
+
+  /* La respuesta, en gris, alineada con el texto de la pregunta y pegada a
+     ella. */
+  .faq-respuesta {
+    padding: 0 18px 15px;
+  }
+
+  .faq-respuesta p {
+    max-width: 62ch;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  @media (min-width: 700px) {
+    .faq-respuesta {
+      padding: 0 22px 17px;
+    }
+  }
+
+  /* Abajo de todo: quien no encontró su pregunta, al formulario. */
+  .faq-otra {
+    margin: 24px 0 0;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .faq-otra a {
+    margin-left: 6px;
+    color: var(--azul);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .faq-otra a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .faq-otra a:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .faq {
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .faq-head {
+      --t-title: var(--d, 0s);
+    }
+
+    /* Al llegar: las preguntas suben de a una, y después la línea de
+       abajo. */
+    .is-armed .faq-lista:not(.is-in) .faq-item,
+    .is-armed .faq-otra:not(.is-in) {
+      opacity: 0;
+    }
+
+    .faq-lista.is-in .faq-item {
+      animation: sube 0.8s var(--ease) calc(var(--d, 0s) + var(--i) * 0.06s) backwards;
+    }
+
+    .faq-otra.is-in {
+      animation: sube 0.8s var(--ease) var(--d, 0s) backwards;
+    }
+
+    /* Abrir y cerrar: la respuesta se desliza (en los navegadores que lo
+       permiten; en los otros, se abre de golpe) y el texto aparece. */
+    .faq-item::details-content {
+      overflow: clip;
+      block-size: 0;
+      transition:
+        block-size 0.4s var(--ease),
+        content-visibility 0.4s allow-discrete;
+    }
+
+    .faq-item[open]::details-content {
+      block-size: auto;
+    }
+
+    .faq-item[open] .faq-respuesta p {
+      animation: texto-escribe 0.4s ease-out 0.05s backwards;
+    }
+  }
+</style>

@@ -1,0 +1,2627 @@
+---
+// "Contacto": la última sección de la portada. Un formulario común, una
+// cosa debajo de la otra:
+// - el nombre y la empresa;
+// - el servicio que le interesa, uno de los tres de "Esto es lo que
+//   ofrezco" (Servicios.astro, en el mismo orden), en un menú;
+// - para cuándo (un calendario) y el presupuesto (otro menú);
+// - un recuadro opcional para contar más y la confirmación del presupuesto;
+// - por dónde prefiere que le responda, en un interruptor que se desliza:
+//   correo (arranca ahí) o WhatsApp; abajo, su correo o su número (el
+//   código de país en un menú con buscador, y el número al lado). Al
+//   cambiar de lado, un campo sale y el otro entra, de costado;
+// - y "Enviar", con el ícono de lo que eligió. Las dos llegan igual, como
+//   un mensaje de contacto (src/lib/forms.ts) con el correo o el WhatsApp
+//   de quien escribe: se le contesta por ahí desde el admin.
+// Mientras falte algo obligatorio (el nombre, el servicio, la confirmación
+// y el correo o el número), "Enviar" se ve apagado. Tocarlo igual marca lo
+// que falta: tiembla, se pone rojo y dice al lado, entre paréntesis, qué
+// poner; se desmarca apenas se completa.
+// Se guarda en Supabase (tabla leads, ver supabase/setup.sql), cada dato en
+// su columna: el servicio y el presupuesto con una clave fija, igual en los
+// tres idiomas (SERVICIO_CLAVE, PRESUPUESTO_CLAVE), la fecha, lo escrito en
+// el recuadro y el idioma de la página. El estado lo pone después el admin.
+// En las cajas para escribir, el texto de ayuda va adentro y, al tocarlas,
+// sube arriba a la izquierda, más chico. Escribiendo, solo un marco azul.
+// Los botones "Iniciar proyecto" y el link "Contacto" bajan hasta acá; los
+// de cada servicio también, y dejan ese servicio elegido (data-servicio).
+// Arriba, un título y una descripción con los efectos de la portada; debajo,
+// el formulario aparece pieza por pieza, desenfocado al principio. Todo al
+// llegar con el scroll.
+// Sin JS o con "reducir movimiento", todo quieto y a la vista.
+// Los textos de cada idioma van en T, abajo de los íconos. Los de "cliente"
+// los usa el script (avisos, el mensaje y el "enviado"): van en data-textos.
+import { MESES, SEMANA, aISO, fechaCorta, hoy, sumarMeses } from "../lib/fechas";
+import { idiomaDe, type Textos } from "../lib/idioma";
+import { palabrasEscritas, palabrasMezcladas } from "../lib/palabras";
+import { PREFIJOS, PRINCIPALES } from "../data/prefijos";
+
+// Íconos de 24×24 de trazo grueso y redondeado, como el reloj de Proceso.
+const TRAZO =
+  'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+// Los de los servicios, de trazo más fino, como en Servicios.astro (Lucide,
+// licencia ISC).
+const FINO = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const ICONOS = {
+  abajo: `<path ${TRAZO} d="m7 10 5 5 5-5"/>`,
+  izquierda: `<path ${TRAZO} d="m14.5 6-6 6 6 6"/>`,
+  derecha: `<path ${TRAZO} d="m9.5 6 6 6-6 6"/>`,
+  listo: `<path ${TRAZO} d="M5 12.5l4.5 4.5L19 7.5"/>`,
+  lupa: `<circle ${TRAZO} cx="11" cy="11" r="6.5"/><path ${TRAZO} d="m20 20-4.2-4.2"/>`,
+  cerrar: `<path ${TRAZO} d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>`,
+  calendario: `<rect ${TRAZO} x="3.5" y="5" width="17" height="15.5" rx="3"/><path ${TRAZO} d="M8 3v4M16 3v4M3.5 10.5h17"/>`,
+  // Una moneda con el signo de pesos.
+  moneda:
+    `<circle ${TRAZO} cx="12" cy="12" r="9"/>` +
+    `<path ${TRAZO} d="M14.8 9.3c-.4-.9-1.5-1.5-2.8-1.5-1.6 0-2.8.8-2.8 2.1 0 2.8 5.6 1.4 5.6 4.2 0 1.3-1.2 2.1-2.8 2.1-1.3 0-2.4-.6-2.9-1.6M12 6v1.8M12 16.2V18"/>`,
+  // Un maletín: el servicio, mientras no eligió ninguno.
+  maletin:
+    `<rect ${TRAZO} x="3" y="7" width="18" height="13" rx="3"/>` +
+    `<path ${TRAZO} d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7M3 12.5h18"/>`,
+  // Un sobre: el correo.
+  sobre: `<rect ${TRAZO} x="3" y="5" width="18" height="14" rx="3"/><path ${TRAZO} d="m4 7.5 8 5.5 8-5.5"/>`,
+  // Un globito de chat con un teléfono adentro: WhatsApp.
+  whatsapp:
+    '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 3A9 9 0 0 0 4.2 16.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"/>' +
+    '<path fill="currentColor" transform="translate(7 7) scale(0.42)" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  // Brújula, robot y escudo con tilde: consultoría, desarrollo y
+  // mantenimiento.
+  brujula:
+    `<path ${FINO} d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0"/>` +
+    `<path ${FINO} d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>`,
+  robot: `<path ${FINO} d="M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM2 14h2M20 14h2M15 13v2M9 13v2"/>`,
+  escudo: `<path ${FINO} d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zM9 12l2 2 4-4"/>`,
+};
+
+const ICONO_SERVICIO = [ICONOS.brujula, ICONOS.robot, ICONOS.escudo];
+
+interface TextosContacto {
+  titulo: string;
+  /** Debajo del título, en gris. */
+  descripcion: string;
+  nombre: { label: string; placeholder: string };
+  empresa: { label: string; placeholder: string };
+  /** Los servicios, en el orden de Servicios.astro y con su mismo nombre;
+   * "pista": para quién es, dicho por quien escribe. */
+  servicio: { label: string; elegir: string; opciones: { nombre: string; pista: string }[] };
+  fecha: { label: string; elegir: string; anterior: string; siguiente: string };
+  presupuesto: { label: string; opciones: string[] };
+  detalles: { label: string; opcional: string; placeholder: string };
+  confirma: string;
+  /** Por dónde prefiere que le responda: los dos lados del interruptor. */
+  respuesta: { label: string; correo: string; whatsapp: string };
+  correo: { label: string; placeholder: string };
+  /** Su número, si eligió WhatsApp. */
+  whatsapp: { label: string; placeholder: string };
+  /** El menú del código de país: su nombre (para lectores de pantalla), el
+   * buscador y lo que dice si no encuentra nada. */
+  prefijo: { label: string; buscar: string; nada: string };
+  /** El botón; el ícono (sobre o WhatsApp) lo pone lo elegido. */
+  enviar: string;
+  /** El "enviado": el texto dice por dónde llega la respuesta. */
+  /** La ventana de "¡Mensaje enviado!": el botón de abajo y la cruz. */
+  hecho: { titulo: string; correo: string; whatsapp: string; listo: string; cerrar: string };
+  /** Al lado del label, en rojo, si eso falta al querer enviar. */
+  falta: Record<"nombre" | "servicio" | "confirma" | "correo" | "whatsapp", string>;
+  cliente: {
+    /** Si no se pudo enviar (lo que falta se marca en cada campo). */
+    envio: string;
+  };
+}
+
+const T: Textos<TextosContacto> = {
+  es: {
+    titulo: "¿Empezamos?",
+    descripcion: "Cuéntame qué necesitas y te respondo por correo o por WhatsApp.",
+    nombre: { label: "Tu nombre", placeholder: "¿Cómo te llamas?" },
+    empresa: { label: "Tu empresa", placeholder: "¿Dónde trabajas?" },
+    servicio: {
+      label: "¿Qué servicio te interesa?",
+      elegir: "Elige un servicio",
+      opciones: [
+        { nombre: "Consultoría", pista: "No sé por dónde empezar" },
+        { nombre: "Desarrollo", pista: "Ya sé qué quiero delegar" },
+        { nombre: "Mantenimiento", pista: "Ya tengo un sistema" },
+      ],
+    },
+    fecha: {
+      label: "¿Para cuándo lo necesitas?",
+      elegir: "Elige la fecha",
+      anterior: "Mes anterior",
+      siguiente: "Mes siguiente",
+    },
+    presupuesto: {
+      label: "Presupuesto",
+      opciones: [
+        "menos de 2 mil dólares",
+        "2 a 5 mil dólares",
+        "5 a 10 mil dólares",
+        "10 a 20 mil dólares",
+        "más de 20 mil dólares",
+      ],
+    },
+    detalles: {
+      label: "Más detalles",
+      opcional: "(opcional)",
+      placeholder: "Cuéntame qué tareas quieres delegar",
+    },
+    confirma: "Confirmo que tengo el presupuesto que elegí.",
+    respuesta: {
+      label: "¿Por dónde prefieres que te responda?",
+      correo: "Correo",
+      whatsapp: "WhatsApp",
+    },
+    correo: { label: "Tu correo electrónico", placeholder: "¿A qué correo te respondo?" },
+    whatsapp: { label: "Tu WhatsApp", placeholder: "Número de teléfono" },
+    prefijo: {
+      label: "Código de país",
+      buscar: "Busca tu país o código",
+      nada: "No hay ningún país con ese nombre o código.",
+    },
+    enviar: "Enviar",
+    hecho: {
+      titulo: "¡Mensaje enviado",
+      correo: "Gracias por escribir. Te respondo a tu correo lo antes posible.",
+      whatsapp: "Gracias por escribir. Te escribo por WhatsApp lo antes posible.",
+      listo: "Listo",
+      cerrar: "Cerrar",
+    },
+    cliente: {
+      envio: "No se pudo enviar. Inténtalo de nuevo.",
+    },
+    falta: {
+      nombre: "(escribe tu nombre)",
+      servicio: "(elige uno)",
+      confirma: "(márcalo para enviar)",
+      correo: "(escribe un correo válido)",
+      whatsapp: "(escribe tu número)",
+    },
+  },
+  en: {
+    titulo: "Shall we start?",
+    descripcion: "Tell me what you need and I’ll reply by email or WhatsApp.",
+    nombre: { label: "Your name", placeholder: "What’s your name?" },
+    empresa: { label: "Your company", placeholder: "Where do you work?" },
+    servicio: {
+      label: "Which service are you interested in?",
+      elegir: "Choose a service",
+      opciones: [
+        { nombre: "Consulting", pista: "I don’t know where to start" },
+        { nombre: "Development", pista: "I know what I want to delegate" },
+        { nombre: "Maintenance", pista: "I already have a system" },
+      ],
+    },
+    fecha: {
+      label: "When do you need it?",
+      elegir: "Choose the date",
+      anterior: "Previous month",
+      siguiente: "Next month",
+    },
+    presupuesto: {
+      label: "Budget",
+      opciones: ["under $2k", "$2k to $5k", "$5k to $10k", "$10k to $20k", "over $20k"],
+    },
+    detalles: {
+      label: "More details",
+      opcional: "(optional)",
+      placeholder: "What tasks do you want to delegate?",
+    },
+    confirma: "I confirm I have the budget I chose.",
+    respuesta: {
+      label: "How would you like me to reply?",
+      correo: "Email",
+      whatsapp: "WhatsApp",
+    },
+    correo: { label: "Your email", placeholder: "Where should I reply?" },
+    whatsapp: { label: "Your WhatsApp", placeholder: "Phone number" },
+    prefijo: {
+      label: "Country code",
+      buscar: "Search your country or code",
+      nada: "No country matches that name or code.",
+    },
+    enviar: "Send",
+    hecho: {
+      titulo: "Message sent",
+      correo: "Thanks for reaching out. I’ll reply to your email as soon as I can.",
+      whatsapp: "Thanks for reaching out. I’ll message you on WhatsApp as soon as I can.",
+      listo: "Done",
+      cerrar: "Close",
+    },
+    cliente: {
+      envio: "It couldn’t be sent. Please try again.",
+    },
+    falta: {
+      nombre: "(enter your name)",
+      servicio: "(choose one)",
+      confirma: "(check it to send)",
+      correo: "(enter a valid email)",
+      whatsapp: "(enter your number)",
+    },
+  },
+  pt: {
+    titulo: "Vamos começar?",
+    descripcion: "Me conte o que você precisa e eu respondo por e-mail ou WhatsApp.",
+    nombre: { label: "Seu nome", placeholder: "Como você se chama?" },
+    empresa: { label: "Sua empresa", placeholder: "Onde você trabalha?" },
+    servicio: {
+      label: "Qual serviço te interessa?",
+      elegir: "Escolha um serviço",
+      opciones: [
+        { nombre: "Consultoria", pista: "Não sei por onde começar" },
+        { nombre: "Desenvolvimento", pista: "Já sei o que quero delegar" },
+        { nombre: "Manutenção", pista: "Já tenho um sistema" },
+      ],
+    },
+    fecha: {
+      label: "Para quando você precisa?",
+      elegir: "Escolha a data",
+      anterior: "Mês anterior",
+      siguiente: "Próximo mês",
+    },
+    presupuesto: {
+      label: "Orçamento",
+      opciones: [
+        "menos de 2 mil dólares",
+        "2 a 5 mil dólares",
+        "5 a 10 mil dólares",
+        "10 a 20 mil dólares",
+        "mais de 20 mil dólares",
+      ],
+    },
+    detalles: {
+      label: "Mais detalhes",
+      opcional: "(opcional)",
+      placeholder: "Me conte quais tarefas quer delegar",
+    },
+    confirma: "Confirmo que tenho o orçamento que escolhi.",
+    respuesta: {
+      label: "Por onde você prefere que eu responda?",
+      correo: "E-mail",
+      whatsapp: "WhatsApp",
+    },
+    correo: { label: "Seu e-mail", placeholder: "Para qual e-mail eu respondo?" },
+    whatsapp: { label: "Seu WhatsApp", placeholder: "Número de telefone" },
+    prefijo: {
+      label: "Código do país",
+      buscar: "Busque seu país ou código",
+      nada: "Nenhum país com esse nome ou código.",
+    },
+    enviar: "Enviar",
+    hecho: {
+      titulo: "Mensagem enviada",
+      correo: "Obrigado por escrever. Respondo no seu e-mail o quanto antes.",
+      whatsapp: "Obrigado por escrever. Te escrevo no WhatsApp o quanto antes.",
+      listo: "Pronto",
+      cerrar: "Fechar",
+    },
+    cliente: {
+      envio: "Não foi possível enviar. Tente de novo.",
+    },
+    falta: {
+      nombre: "(escreva seu nome)",
+      servicio: "(escolha um)",
+      confirma: "(marque para enviar)",
+      correo: "(escreva um e-mail válido)",
+      whatsapp: "(escreva seu número)",
+    },
+  },
+};
+
+const idioma = idiomaDe(Astro.url);
+const t = T[idioma];
+
+// El título y la descripción aparecen con los efectos de la portada
+// (src/lib/palabras.ts), como en "Cómo trabajamos" y en los servicios.
+const tituloPalabras = palabrasMezcladas(t.titulo, 141421);
+const [descPalabras] = palabrasEscritas([t.descripcion]);
+
+// El presupuesto que aparece elegido. El servicio arranca sin elegir.
+const PRESUPUESTO_INICIAL = 2;
+const presupuestoInicial = t.presupuesto.opciones[PRESUPUESTO_INICIAL];
+
+// Cómo se guardan el servicio y el presupuesto en Supabase: una clave fija
+// por opción, en el mismo orden que las opciones de los tres idiomas (los
+// valores que acepta la tabla, ver supabase/setup.sql).
+const SERVICIO_CLAVE = ["consultoria", "desarrollo", "mantenimiento"];
+const PRESUPUESTO_CLAVE = ["menos-2k", "2k-5k", "5k-10k", "10k-20k", "mas-20k"];
+
+// La fecha que aparece elegida: dentro de dos meses. El script la vuelve a
+// calcular con el día de quien visita.
+const fechaInicial = sumarMeses(hoy(), 2);
+
+// Los países para el código del WhatsApp, con el nombre en el idioma de la
+// página y en orden alfabético. "buscar" junta, sin tildes, ese nombre, el
+// nombre en inglés y las dos letras: el buscador mira ahí (y en el código).
+// La bandera es el emoji (en Windows se ven las dos letras).
+const sinTildes = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const nombrePais = new Intl.DisplayNames([idioma], { type: "region" });
+const nombreIngles = new Intl.DisplayNames(["en"], { type: "region" });
+const bandera = (iso: string) => String.fromCodePoint(...[...iso].map((letra) => 0x1f1e6 + letra.charCodeAt(0) - 65));
+const PAISES = Object.entries(PREFIJOS)
+  .map(([iso, codigo]) => {
+    const nombre = nombrePais.of(iso) ?? iso;
+    const buscar = `${sinTildes(nombre)} ${sinTildes(nombreIngles.of(iso) ?? "")} ${iso.toLowerCase()}`;
+    return { iso, codigo, nombre, bandera: bandera(iso), buscar };
+  })
+  .sort((a, b) => a.nombre.localeCompare(b.nombre, idioma));
+
+// El país que aparece elegido, según el idioma de la página. El script lo
+// cambia por el del navegador si lo dice (es-MX: México).
+const PAIS_INICIAL: Textos = { es: "AR", en: "US", pt: "BR" };
+const paisInicial = PAISES.find((p) => p.iso === PAIS_INICIAL[idioma])!;
+
+// Los dos lados del interruptor, en orden: arranca en el primero.
+const RESPUESTAS = [
+  { valor: "correo", icono: ICONOS.sobre, nombre: t.respuesta.correo },
+  { valor: "whatsapp", icono: ICONOS.whatsapp, nombre: t.respuesta.whatsapp },
+];
+---
+
+<section
+  class="contacto"
+  id="contacto"
+  aria-labelledby="contacto-title"
+  data-idioma={idioma}
+  data-textos={JSON.stringify(t.cliente)}
+>
+  <header class="contacto-head">
+    <h2 class="contacto-title" id="contacto-title">
+      {
+        tituloPalabras.map((palabra) => (
+          <>
+            <span class="palabra-mezclada" style={palabra.style}>
+              {palabra.text}
+            </span>{" "}
+          </>
+        ))
+      }
+    </h2>
+    <p class="contacto-desc">
+      {
+        descPalabras.map(({ word, i }) => (
+          <>
+            <span class="palabra-escrita" style={`--i:${i}`}>
+              {word}
+            </span>{" "}
+          </>
+        ))
+      }
+    </p>
+  </header>
+
+  <div class="cuerpo">
+    <form class="brief" aria-labelledby="contacto-title" data-respuesta="correo" novalidate>
+      <label class="campo pieza" style="--i:0">
+        <span class="etiqueta">{t.nombre.label} <span class="falta">{t.falta.nombre}</span></span>
+        <span class="flotante">
+          <input
+            class="caja"
+            type="text"
+            name="name"
+            placeholder=" "
+            aria-describedby="contacto-error"
+            autocomplete="name"
+            maxlength="100"
+            enterkeyhint="next"
+          />
+          <span class="flota" aria-hidden="true">{t.nombre.placeholder}</span>
+        </span>
+      </label>
+
+      <label class="campo pieza" style="--i:1">
+        <span class="etiqueta">{t.empresa.label}</span>
+        <span class="flotante">
+          <input
+            class="caja"
+            type="text"
+            name="company"
+            placeholder=" "
+            autocomplete="organization"
+            maxlength="100"
+            enterkeyhint="next"
+          />
+          <span class="flota" aria-hidden="true">{t.empresa.placeholder}</span>
+        </span>
+      </label>
+
+      <div class="campo pieza" style="--i:2" data-menu data-servicios>
+        <span class="etiqueta" id="contacto-servicio-label">{t.servicio.label} <span class="falta">{t.falta.servicio}</span></span>
+        <button
+          type="button"
+          class="caja pick-btn is-vacio"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          aria-controls="contacto-servicio"
+          aria-labelledby="contacto-servicio-label contacto-servicio-valor"
+          aria-describedby="contacto-error"
+        >
+          <svg class="caja-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.maletin} />
+          <span class="pick-value" id="contacto-servicio-valor">{t.servicio.elegir}</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.abajo} />
+        </button>
+        <span class="menu" id="contacto-servicio" popover="manual" role="listbox" aria-labelledby="contacto-servicio-label">
+          {
+            t.servicio.opciones.map((s, n) => (
+              <span
+                class="opt"
+                role="option"
+                tabindex="-1"
+                aria-selected="false"
+                data-value={s.nombre}
+                data-servicio={n}
+                data-clave={SERVICIO_CLAVE[n]}
+              >
+                <svg
+                  class="opt-icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                  set:html={ICONO_SERVICIO[n]}
+                />
+                <span class="opt-text">
+                  {s.nombre}
+                  <span class="opt-pista">{s.pista}</span>
+                </span>
+              </span>
+            ))
+          }
+        </span>
+        <input type="hidden" name="servicio" value="" />
+      </div>
+
+      <div class="campo pieza" style="--i:3" data-fecha>
+        <span class="etiqueta" id="contacto-fecha-label">{t.fecha.label}</span>
+        <button
+          type="button"
+          class="caja pick-btn"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="contacto-fecha"
+          aria-labelledby="contacto-fecha-label contacto-fecha-valor"
+        >
+          <svg class="caja-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.calendario} />
+          <span class="pick-value" id="contacto-fecha-valor">{fechaCorta(fechaInicial, idioma)}</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.abajo} />
+        </button>
+        <span class="menu cal" id="contacto-fecha" popover="manual" role="dialog" aria-label={t.fecha.elegir}>
+          <span class="cal-head">
+            <button type="button" class="cal-nav" data-cal="antes" aria-label={t.fecha.anterior}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.izquierda} />
+            </button>
+            <span class="cal-mes" aria-live="polite" data-cal-mes>
+              {MESES[idioma][fechaInicial.getMonth()]} {fechaInicial.getFullYear()}
+            </span>
+            <button type="button" class="cal-nav" data-cal="despues" aria-label={t.fecha.siguiente}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.derecha} />
+            </button>
+          </span>
+          <span class="cal-semana" aria-hidden="true">
+            {SEMANA[idioma].map((dia) => <span>{dia}</span>)}
+          </span>
+          <span class="cal-dias" data-cal-dias>
+            {Array.from({ length: 42 }, () => <button type="button" class="cal-dia" tabindex="-1" disabled />)}
+          </span>
+        </span>
+        <input type="hidden" name="fecha" value={aISO(fechaInicial)} />
+      </div>
+
+      <div class="campo pieza" style="--i:4" data-menu>
+        <span class="etiqueta" id="contacto-presupuesto-label">{t.presupuesto.label}</span>
+        <button
+          type="button"
+          class="caja pick-btn"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          aria-controls="contacto-presupuesto"
+          aria-labelledby="contacto-presupuesto-label contacto-presupuesto-valor"
+        >
+          <svg class="caja-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.moneda} />
+          <span class="pick-value" id="contacto-presupuesto-valor">{presupuestoInicial}</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.abajo} />
+        </button>
+        <span
+          class="menu"
+          id="contacto-presupuesto"
+          popover="manual"
+          role="listbox"
+          aria-labelledby="contacto-presupuesto-label"
+        >
+          {
+            t.presupuesto.opciones.map((opcion, n) => (
+              <span
+                class="opt"
+                role="option"
+                tabindex="-1"
+                aria-selected={String(opcion === presupuestoInicial)}
+                data-value={opcion}
+                data-clave={PRESUPUESTO_CLAVE[n]}
+              >
+                <span class="opt-text">{opcion}</span>
+              </span>
+            ))
+          }
+        </span>
+        <input type="hidden" name="presupuesto" value={presupuestoInicial} />
+      </div>
+
+      <label class="campo pieza" style="--i:5">
+        <span class="etiqueta">
+          {t.detalles.label} <span class="opcional">{t.detalles.opcional}</span>
+        </span>
+        <span class="flotante">
+          <textarea class="caja detalles" name="detalles" rows="4" maxlength="2500" placeholder=" "></textarea>
+          <span class="flota" aria-hidden="true">{t.detalles.placeholder}</span>
+        </span>
+      </label>
+
+      <label class="confirma pieza" style="--i:6">
+        <input type="checkbox" name="confirma" aria-describedby="contacto-error" />
+        <span>{t.confirma} <span class="falta">{t.falta.confirma}</span></span>
+      </label>
+
+      <div
+        class="campo pieza respuesta-grupo"
+        style="--i:7"
+        role="radiogroup"
+        aria-labelledby="contacto-respuesta-label"
+        aria-describedby="contacto-error"
+        data-respuestas
+      >
+        <span class="etiqueta" id="contacto-respuesta-label">{t.respuesta.label}</span>
+        <div class="interruptor" data-interruptor>
+          {
+            RESPUESTAS.map((r, n) => (
+              <label class="interruptor-lado">
+                <input type="radio" name="respuesta" value={r.valor} checked={n === 0} />
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={r.icono} />
+                {r.nombre}
+              </label>
+            ))
+          }
+          <!-- La bola azul, encima, con los dos lados copiados en oscuro: se
+               ve oscuro justo lo que tapa, aunque esté a mitad de camino. -->
+          <span class="interruptor-bola" aria-hidden="true">
+            <span class="interruptor-copia">
+              {
+                RESPUESTAS.map((r) => (
+                  <span class="interruptor-lado">
+                    <svg viewBox="0 0 24 24" focusable="false" set:html={r.icono} />
+                    {r.nombre}
+                  </span>
+                ))
+              }
+            </span>
+          </span>
+        </div>
+      </div>
+
+      <!-- El campo de lo elegido: entra con el resto del formulario. Los dos
+           van en el mismo lugar: al cambiar de lado, uno sale y el otro
+           entra (el script). -->
+      <div class="pieza via-campos" style="--i:8">
+      <label class="campo" data-solo="correo">
+        <span class="etiqueta">{t.correo.label} <span class="falta">{t.falta.correo}</span></span>
+        <span class="flotante">
+          <input
+            class="caja"
+            type="email"
+            name="email"
+            placeholder=" "
+            aria-describedby="contacto-error"
+            autocomplete="email"
+            maxlength="200"
+            enterkeyhint="send"
+          />
+          <span class="flota" aria-hidden="true">{t.correo.placeholder}</span>
+        </span>
+      </label>
+
+      <div class="campo" data-solo="whatsapp" hidden>
+        <label class="etiqueta" for="contacto-whatsapp">
+          {t.whatsapp.label} <span class="falta">{t.falta.whatsapp}</span>
+        </label>
+        <div class="telefono">
+          <!-- El código de país: un menú con buscador. Escribiendo, se
+               filtra por nombre, por las dos letras o por el código; con
+               las flechas se recorre y con Enter se elige. -->
+          <div class="prefijo" data-prefijo>
+            <button
+              type="button"
+              class="caja pick-btn prefijo-btn"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="contacto-prefijos"
+              aria-label={`${t.prefijo.label}: ${paisInicial.nombre} +${paisInicial.codigo}`}
+              data-label={t.prefijo.label}
+            >
+              <span class="prefijo-bandera" aria-hidden="true">{paisInicial.bandera}</span>
+              <span class="pick-value">+{paisInicial.codigo}</span>
+              <svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.abajo} />
+            </button>
+            <div class="menu prefijos" id="contacto-prefijos" popover="manual" data-siempre-abajo>
+              <div class="prefijos-buscar">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.lupa} />
+                <input
+                  type="search"
+                  placeholder={t.prefijo.buscar}
+                  aria-label={t.prefijo.buscar}
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-autocomplete="list"
+                  aria-controls="contacto-prefijos-lista"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="prefijos-lista" id="contacto-prefijos-lista" role="listbox" aria-label={t.prefijo.label}>
+                {
+                  PAISES.map((p) => (
+                    <span
+                      class="opt"
+                      role="option"
+                      id={`contacto-prefijo-${p.iso}`}
+                      aria-selected={String(p === paisInicial)}
+                      data-value={p.iso}
+                      data-codigo={p.codigo}
+                      data-nombre={p.nombre}
+                      data-buscar={p.buscar}
+                      data-principal={PRINCIPALES.has(p.iso) ? "" : undefined}
+                    >
+                      <span class="prefijo-bandera" aria-hidden="true">{p.bandera}</span>
+                      <span class="prefijo-pais">{p.nombre}</span>
+                      <span class="prefijo-codigo">+{p.codigo}</span>
+                    </span>
+                  ))
+                }
+              </div>
+              <p class="prefijos-nada" hidden>{t.prefijo.nada}</p>
+            </div>
+            <input type="hidden" name="prefijo" value={paisInicial.codigo} />
+          </div>
+          <span class="flotante">
+            <input
+              class="caja"
+              type="tel"
+              id="contacto-whatsapp"
+              name="whatsapp"
+              placeholder=" "
+              aria-describedby="contacto-error"
+              autocomplete="tel-national"
+              inputmode="tel"
+              maxlength="25"
+              enterkeyhint="send"
+            />
+            <span class="flota" aria-hidden="true">{t.whatsapp.placeholder}</span>
+          </span>
+        </div>
+      </div>
+      </div>
+
+      <p class="error" id="contacto-error" role="alert" data-error hidden></p>
+
+      <button class="enviar pieza" style="--i:9" type="submit" aria-disabled="true">
+        <svg class="enviar-via enviar-correo" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.sobre} />
+        <svg class="enviar-via enviar-wa" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.whatsapp} />
+        <span>{t.enviar}</span>
+      </button>
+    </form>
+  </div>
+
+  <!-- Al enviar: una ventana arriba de todo (el formulario queda como
+       estaba, abajo). Se cierra con "Listo", la cruz, Escape o tocando
+       afuera. -->
+  <dialog class="hecho" data-hecho aria-labelledby="contacto-hecho-titulo" aria-describedby="contacto-hecho-texto">
+    <button type="button" class="hecho-cerrar" data-hecho-cerrar aria-label={t.hecho.cerrar}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.cerrar} />
+    </button>
+    <span class="hecho-check" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false" set:html={ICONOS.listo} />
+    </span>
+    <h3 class="hecho-titulo" id="contacto-hecho-titulo">
+      {t.hecho.titulo}<span class="punto">!</span>
+    </h3>
+    <p class="hecho-texto" id="contacto-hecho-texto" data-correo={t.hecho.correo} data-whatsapp={t.hecho.whatsapp}>
+      {t.hecho.correo}
+    </p>
+    <button type="button" class="hecho-listo" data-hecho-cerrar autofocus>{t.hecho.listo}</button>
+  </dialog>
+</section>
+
+<script is:inline>
+  // Va en línea, justo después de la sección: la esconde antes de que se
+  // pinte (si no, entrando directo a #contacto se vería un instante y
+  // después desaparecería para animarse). Marca el título (con la
+  // descripción) y el formulario cuando entran en pantalla, un poco antes
+  // del borde de abajo, encadenados como en "Cómo trabajamos": si entran
+  // juntos, el formulario arranca HEAD ms después del título. Los que ya
+  // quedaron arriba de la pantalla (recargar más abajo) se marcan sin
+  // esperar.
+  (() => {
+    const section = document.getElementById("contacto");
+    if (!section || !("IntersectionObserver" in window)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const HEAD = 900;
+    let free = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const now = performance.now();
+        entries
+          .filter((e) => e.isIntersecting || e.boundingClientRect.bottom < 0)
+          .sort((a, b) =>
+            a.target.compareDocumentPosition(b.target) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+          )
+          .forEach((e) => {
+            let delay = 0;
+            if (e.isIntersecting) {
+              const start = Math.max(now, free);
+              delay = start - now;
+              free = start + HEAD;
+            }
+            e.target.style.setProperty("--d", `${Math.round(delay)}ms`);
+            e.target.classList.add("is-in");
+            io.unobserve(e.target);
+          });
+      },
+      { rootMargin: "0px 0px -15% 0px" },
+    );
+    section.classList.add("is-armed");
+    section.querySelectorAll(".contacto-head, .cuerpo").forEach((el) => io.observe(el));
+  })();
+</script>
+
+<script>
+  import { sendLead } from "../lib/forms";
+  import {
+    MESES,
+    aISO,
+    deISO,
+    diasDelMes,
+    fechaConDia,
+    fechaCorta,
+    hoy,
+    sumarDias,
+    sumarMeses,
+  } from "../lib/fechas";
+  import type { Idioma } from "../lib/idioma";
+
+  const section = document.querySelector<HTMLElement>("#contacto");
+  const form = section?.querySelector<HTMLFormElement>("form");
+
+  if (section && form) {
+    // Idioma de la página y sus textos (data-idioma y data-textos, ver T).
+    const idioma = (section.dataset.idioma ?? "es") as Idioma;
+    const textos = JSON.parse(section.dataset.textos ?? "{}") as { envio: string };
+    const moverse = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // --- Menús y calendario: uno abierto a la vez, en la capa de arriba de
+    // todo (popover). Se cierran con Escape, tocando afuera o saliendo con
+    // Tab. ---
+    const conPopover = typeof HTMLElement.prototype.showPopover === "function";
+    let abierto: { pick: HTMLElement; btn: HTMLButtonElement; pop: HTMLElement } | null = null;
+
+    // Debajo de su campo y alineado a su izquierda; si abajo no entra y
+    // arriba sí, arriba (salvo el de los países, data-siempre-abajo: ese va
+    // siempre abajo y, si no entra, la página baja). Nunca se sale por los
+    // costados. Los menús, del
+    // ancho del campo; el calendario, del suyo. Las coordenadas son de la
+    // página: al scrollear, se mueve junto con el campo.
+    const ubicar = () => {
+      if (!abierto) return;
+      const { btn, pop } = abierto;
+      const r = btn.getBoundingClientRect();
+      const margen = 12;
+      const aire = 8;
+      if (!pop.classList.contains("cal")) pop.style.minWidth = `${Math.round(r.width)}px`;
+      const ancho = pop.offsetWidth;
+      const alto = pop.offsetHeight;
+      const vw = document.documentElement.clientWidth;
+      const left = Math.max(margen, Math.min(r.left, vw - ancho - margen));
+      const abajo =
+        pop.hasAttribute("data-siempre-abajo") ||
+        r.bottom + aire + alto <= innerHeight - margen ||
+        r.top - aire - alto < margen;
+      pop.dataset.lado = abajo ? "abajo" : "arriba";
+      pop.style.left = `${left + scrollX}px`;
+      pop.style.top = `${(abajo ? r.bottom + aire : r.top - aire - alto) + scrollY}px`;
+    };
+
+    const cerrar = (devolverFoco = false) => {
+      if (!abierto) return;
+      const { btn, pop } = abierto;
+      abierto = null;
+      pop.hidePopover();
+      btn.setAttribute("aria-expanded", "false");
+      if (devolverFoco) btn.focus({ preventScroll: true });
+    };
+
+    const abrir = (pick: HTMLElement, btn: HTMLButtonElement, pop: HTMLElement) => {
+      cerrar();
+      pop.showPopover();
+      btn.setAttribute("aria-expanded", "true");
+      abierto = { pick, btn, pop };
+      ubicar();
+    };
+
+    document.addEventListener("pointerdown", (event) => {
+      if (abierto && !abierto.pick.contains(event.target as Node)) cerrar();
+    });
+    // Sin destino (relatedTarget) no se cierra: en Safari, tocar un botón no
+    // le pasa el foco, y lo cerraría antes del clic. Eso lo cubre el
+    // pointerdown de arriba.
+    section.addEventListener("focusout", (event) => {
+      const destino = event.relatedTarget as Node | null;
+      if (abierto && destino && !abierto.pick.contains(destino)) cerrar();
+    });
+    section.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !abierto) return;
+      event.preventDefault();
+      cerrar(true);
+    });
+    addEventListener("resize", ubicar);
+
+    // Rebote corto al elegir, como los botones de la web.
+    const rebotar = (el: HTMLElement) => {
+      if (!moverse) return;
+      el.animate([{ transform: "scale(0.96)" }, { transform: "none" }], {
+        duration: 450,
+        easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+      });
+    };
+
+    // --- Menús de opciones (el servicio y el presupuesto) ---
+    section.querySelectorAll<HTMLElement>("[data-menu]").forEach((pick) => {
+      const btn = pick.querySelector<HTMLButtonElement>(".pick-btn")!;
+      const pop = pick.querySelector<HTMLElement>("[popover]")!;
+      const input = pick.querySelector<HTMLInputElement>("input[type=hidden]")!;
+      const valor = btn.querySelector<HTMLElement>(".pick-value")!;
+      const icono = btn.querySelector<SVGElement>(".caja-icono");
+      const opciones = [...pop.querySelectorAll<HTMLElement>("[role=option]")];
+
+      const abrirMenu = () => {
+        if (!conPopover) return;
+        abrir(pick, btn, pop);
+        const actual = opciones.find((o) => o.getAttribute("aria-selected") === "true") ?? opciones[0];
+        actual.focus({ preventScroll: true });
+      };
+
+      // Lo elegido va al campo, con su ícono si tiene (el del servicio).
+      const elegir = (opcion: HTMLElement) => {
+        const texto = opcion.dataset.value!;
+        opciones.forEach((o) => o.setAttribute("aria-selected", String(o === opcion)));
+        input.value = texto;
+        valor.textContent = texto;
+        btn.classList.remove("is-vacio");
+        const dibujo = opcion.querySelector(".opt-icon");
+        if (icono && dibujo) icono.innerHTML = dibujo.innerHTML;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        cerrar(true);
+        rebotar(btn);
+      };
+
+      btn.addEventListener("click", () => (abierto?.pop === pop ? cerrar(true) : abrirMenu()));
+      btn.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        abrirMenu();
+      });
+
+      pop.addEventListener("click", (event) => {
+        const opcion = (event.target as Element).closest<HTMLElement>("[role=option]");
+        if (opcion) elegir(opcion);
+      });
+
+      // El mouse lleva el foco con él: así el recuadro gris de las flechas y
+      // el del mouse son uno solo, y nunca hay dos opciones marcadas.
+      pop.addEventListener("pointermove", (event) => {
+        const opcion = (event.target as Element).closest<HTMLElement>("[role=option]");
+        if (opcion && opcion !== document.activeElement) opcion.focus({ preventScroll: true });
+      });
+
+      pop.addEventListener("keydown", (event) => {
+        const i = opciones.indexOf(document.activeElement as HTMLElement);
+        let j = -1;
+        if (event.key === "ArrowDown") j = Math.min(i + 1, opciones.length - 1);
+        else if (event.key === "ArrowUp") j = Math.max(i - 1, 0);
+        else if (event.key === "Home") j = 0;
+        else if (event.key === "End") j = opciones.length - 1;
+        else if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (i >= 0) elegir(opciones[i]);
+          return;
+        } else if (event.key.length === 1 && event.key !== " ") {
+          // Una letra: la próxima opción que empieza así.
+          const letra = event.key.toLowerCase();
+          const vuelta = [...opciones.slice(i + 1), ...opciones.slice(0, i + 1)];
+          const encontrada = vuelta.find((o) => o.dataset.value!.toLowerCase().startsWith(letra));
+          if (encontrada) j = opciones.indexOf(encontrada);
+        }
+        if (j < 0) return;
+        event.preventDefault();
+        opciones[j].focus();
+      });
+    });
+
+    // --- Calendario ---
+    const pickFecha = section.querySelector<HTMLElement>("[data-fecha]");
+    if (pickFecha) {
+      const btn = pickFecha.querySelector<HTMLButtonElement>(".pick-btn")!;
+      const pop = pickFecha.querySelector<HTMLElement>("[popover]")!;
+      const input = pickFecha.querySelector<HTMLInputElement>("input[type=hidden]")!;
+      const valor = btn.querySelector<HTMLElement>(".pick-value")!;
+      const titulo = pop.querySelector<HTMLElement>("[data-cal-mes]")!;
+      const antes = pop.querySelector<HTMLButtonElement>('[data-cal="antes"]')!;
+      const despues = pop.querySelector<HTMLButtonElement>('[data-cal="despues"]')!;
+      const grilla = pop.querySelector<HTMLElement>("[data-cal-dias]")!;
+      const celdas = [...grilla.querySelectorAll<HTMLButtonElement>("button")];
+
+      // Se puede elegir desde mañana hasta dentro de dos años; arranca en
+      // dos meses. "foco" es el día que se mueve con las flechas: el
+      // calendario muestra su mes.
+      const min = sumarDias(hoy(), 1);
+      const max = sumarMeses(hoy(), 24);
+      let elegido = sumarMeses(hoy(), 2);
+      let foco = elegido;
+
+      const mostrarElegido = () => {
+        input.value = aISO(elegido);
+        valor.textContent = fechaCorta(elegido, idioma);
+      };
+      mostrarElegido();
+
+      const pintar = () => {
+        const y = foco.getFullYear();
+        const m = foco.getMonth();
+        // La semana empieza el lunes.
+        const corrimiento = (new Date(y, m, 1).getDay() + 6) % 7;
+        const total = diasDelMes(y, m);
+        const isoHoy = aISO(hoy());
+        const isoElegido = aISO(elegido);
+        const isoFoco = aISO(foco);
+
+        titulo.textContent = `${MESES[idioma][m]} ${y}`;
+        celdas.forEach((celda, i) => {
+          const dia = i - corrimiento + 1;
+          // Las celdas de antes y después del mes muestran los días del mes
+          // de al lado, apagados y sin tocar: rellenan las seis semanas.
+          const fecha = new Date(y, m, dia);
+          const fuera = dia < 1 || dia > total;
+          celda.classList.toggle("is-fuera", fuera);
+          celda.textContent = String(fecha.getDate());
+          if (fuera) {
+            celda.disabled = true;
+            celda.tabIndex = -1;
+            celda.setAttribute("aria-hidden", "true");
+            celda.removeAttribute("aria-label");
+            celda.removeAttribute("aria-pressed");
+            celda.removeAttribute("aria-current");
+            delete celda.dataset.fecha;
+            return;
+          }
+          const iso = aISO(fecha);
+          celda.removeAttribute("aria-hidden");
+          celda.dataset.fecha = iso;
+          celda.disabled = fecha < min || fecha > max;
+          celda.tabIndex = iso === isoFoco ? 0 : -1;
+          celda.setAttribute("aria-label", fechaConDia(fecha, idioma));
+          celda.setAttribute("aria-pressed", String(iso === isoElegido));
+          if (iso === isoHoy) celda.setAttribute("aria-current", "date");
+          else celda.removeAttribute("aria-current");
+        });
+        const mes = y * 12 + m;
+        antes.disabled = mes <= min.getFullYear() * 12 + min.getMonth();
+        despues.disabled = mes >= max.getFullYear() * 12 + max.getMonth();
+      };
+
+      const enfocarDia = () => celdas.find((c) => c.tabIndex === 0)?.focus({ preventScroll: true });
+
+      const irA = (fecha: Date, enfocar = true) => {
+        foco = fecha < min ? min : fecha > max ? max : fecha;
+        pintar();
+        if (enfocar) enfocarDia();
+      };
+
+      const abrirCalendario = () => {
+        if (!conPopover) return;
+        irA(elegido, false);
+        abrir(pickFecha, btn, pop);
+        enfocarDia();
+      };
+
+      btn.addEventListener("click", () => (abierto?.pop === pop ? cerrar(true) : abrirCalendario()));
+      btn.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        abrirCalendario();
+      });
+
+      // Mes anterior o siguiente: el foco queda en la flecha; si la flecha se
+      // apagó (primer o último mes), pasa al día.
+      const cambiarMes = (n: number, flecha: HTMLButtonElement) => {
+        irA(sumarMeses(foco, n), false);
+        if (flecha.disabled) enfocarDia();
+      };
+      antes.addEventListener("click", () => cambiarMes(-1, antes));
+      despues.addEventListener("click", () => cambiarMes(1, despues));
+
+      grilla.addEventListener("click", (event) => {
+        const celda = (event.target as Element).closest<HTMLButtonElement>("button");
+        if (!celda || celda.disabled || !celda.dataset.fecha) return;
+        elegido = deISO(celda.dataset.fecha);
+        mostrarElegido();
+        // Sin rebote: el campo de la fecha no cambia de tamaño al elegir.
+        cerrar(true);
+      });
+
+      // Flechas: de a un día o una semana; Inicio y Fin, la semana; Re Pág y
+      // Av Pág, el mes.
+      grilla.addEventListener("keydown", (event) => {
+        const semana = (foco.getDay() + 6) % 7;
+        const pasos: Record<string, () => Date> = {
+          ArrowLeft: () => sumarDias(foco, -1),
+          ArrowRight: () => sumarDias(foco, 1),
+          ArrowUp: () => sumarDias(foco, -7),
+          ArrowDown: () => sumarDias(foco, 7),
+          Home: () => sumarDias(foco, -semana),
+          End: () => sumarDias(foco, 6 - semana),
+          PageUp: () => sumarMeses(foco, -1),
+          PageDown: () => sumarMeses(foco, 1),
+        };
+        const paso = pasos[event.key];
+        if (!paso) return;
+        event.preventDefault();
+        irA(paso());
+      });
+    }
+
+    const campo = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+    const nombre = campo("name");
+    const empresa = campo("company");
+    const correo = campo("email");
+    const whatsapp = campo("whatsapp");
+    const confirma = campo("confirma");
+    const servicio = campo("servicio");
+    const detalles = form.querySelector("textarea")!;
+    const servicioBtn = section.querySelector<HTMLButtonElement>("[data-servicios] .pick-btn")!;
+    const respuestas = section.querySelector<HTMLElement>("[data-respuestas]")!;
+    const radios = [...respuestas.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+    const enviar = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+
+    // Los botones de cada servicio (Servicios.astro) bajan hasta acá con
+    // ese servicio elegido.
+    document.querySelectorAll<HTMLElement>("a[data-servicio]").forEach((boton) =>
+      boton.addEventListener("click", () => {
+        section.querySelector<HTMLElement>(`[role=option][data-servicio="${boton.dataset.servicio}"]`)?.click();
+      }),
+    );
+
+    // --- Por dónde responder: con correo, el campo del correo; con
+    // WhatsApp, el del número. El botón lleva el ícono de lo elegido y la
+    // bola del interruptor se pone detrás (CSS, con data-respuesta y
+    // :checked). Al cargar se sincroniza: volviendo atrás, el navegador
+    // puede haber dejado elegido WhatsApp. ---
+    //
+    // Al cambiar, el campo nuevo entra de golpe desde el lado hacia donde
+    // fue la bola (WhatsApp, a la derecha) y el otro sale para el lado
+    // contrario, desenfocándose; los dos en el mismo lugar (.via-campos es
+    // una grilla de una celda), así nada de abajo se mueve. Cambiando otra
+    // vez a mitad de camino, se cortan y arranca de nuevo. ---
+    const solo = [...form.querySelectorAll<HTMLElement>("[data-solo]")];
+    const porDonde = () => radios.find((r) => r.checked)?.value;
+    let cambios: Animation[] = [];
+    const mostrarVia = (animar = true) => {
+      const via = porDonde()!;
+      form.dataset.respuesta = via;
+      const entra = solo.find((el) => el.dataset.solo === via)!;
+      const sale = solo.find((el) => el !== entra && !el.hidden);
+      cambios.forEach((a) => a.cancel());
+      cambios = [];
+      solo.forEach((el) => {
+        el.hidden = el !== entra && el !== sale;
+        el.inert = el === sale;
+      });
+      if (!sale) return;
+      if (!animar || !moverse) {
+        sale.hidden = true;
+        sale.inert = false;
+        return;
+      }
+      const lado = via === "whatsapp" ? 1 : -1;
+      const entrada = entra.animate(
+        [
+          { opacity: 0, translate: `${36 * lado}px 0`, filter: "blur(6px)" },
+          { opacity: 1, translate: "0 0", filter: "blur(0)" },
+        ],
+        { duration: 460, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+      );
+      const salida = sale.animate(
+        [
+          { opacity: 1, translate: "0 0", filter: "blur(0)" },
+          { opacity: 0, translate: `${-36 * lado}px 0`, filter: "blur(6px)" },
+        ],
+        { duration: 200, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" },
+      );
+      salida.onfinish = () => {
+        sale.hidden = true;
+        sale.inert = false;
+        salida.cancel();
+      };
+      cambios = [entrada, salida];
+    };
+    radios.forEach((radio) => radio.addEventListener("change", () => mostrarVia()));
+    mostrarVia(false);
+
+    // Arrastrar la bola (o deslizar el dedo sobre el interruptor): la bola
+    // sigue al dedo y, al soltar, queda del lado más cerca. Un toque sin
+    // arrastrar es un click común: elige el lado tocado.
+    const interruptor = respuestas.querySelector<HTMLElement>("[data-interruptor]")!;
+    const bola = interruptor.querySelector<HTMLElement>(".interruptor-bola")!;
+    let arrastre: { id: number; x: number; desde: number; lado: number; movio: boolean } | null = null;
+    let sinClick = false;
+    interruptor.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const desde = porDonde() === "whatsapp" ? 1 : 0;
+      arrastre = { id: event.pointerId, x: event.clientX, desde, lado: desde, movio: false };
+    });
+    interruptor.addEventListener("pointermove", (event) => {
+      if (!arrastre || event.pointerId !== arrastre.id) return;
+      const dx = event.clientX - arrastre.x;
+      if (!arrastre.movio) {
+        if (Math.abs(dx) < 6) return;
+        arrastre.movio = true;
+        interruptor.setPointerCapture(event.pointerId);
+        interruptor.classList.add("is-arrastrando");
+      }
+      arrastre.lado = Math.min(1, Math.max(0, arrastre.desde + dx / bola.offsetWidth));
+      interruptor.style.setProperty("--lado", String(arrastre.lado));
+    });
+    const soltar = (event: PointerEvent) => {
+      if (!arrastre || event.pointerId !== arrastre.id) return;
+      const { movio, lado } = arrastre;
+      arrastre = null;
+      if (!movio) return;
+      interruptor.classList.remove("is-arrastrando");
+      interruptor.style.removeProperty("--lado");
+      const radio = radios[lado >= 0.5 ? 1 : 0];
+      radio.focus({ preventScroll: true });
+      if (!radio.checked) {
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      // El click que viene después de soltar no tiene que elegir nada.
+      sinClick = true;
+      setTimeout(() => (sinClick = false));
+    };
+    interruptor.addEventListener("pointerup", soltar);
+    interruptor.addEventListener("pointercancel", soltar);
+    interruptor.addEventListener(
+      "click",
+      (event) => {
+        if (sinClick) event.preventDefault();
+      },
+      true,
+    );
+
+    // --- El código de país: un menú con un buscador arriba. El foco se
+    // queda en el buscador (combobox): las flechas mueven el recuadro gris
+    // (.is-activo, aria-activedescendant) entre los países que quedan, el
+    // mouse también, y Enter o un clic eligen. Al elegir, el foco pasa al
+    // número. Busca por el nombre (en el idioma de la página o en inglés,
+    // sin tildes), por las dos letras o por el código; primero los que
+    // empiezan así. ---
+    const pickPrefijo = section.querySelector<HTMLElement>("[data-prefijo]")!;
+    const prefijoBtn = pickPrefijo.querySelector<HTMLButtonElement>(".prefijo-btn")!;
+    const prefijoPop = pickPrefijo.querySelector<HTMLElement>("[popover]")!;
+    const prefijo = pickPrefijo.querySelector<HTMLInputElement>("input[type=hidden]")!;
+    const buscador = prefijoPop.querySelector<HTMLInputElement>("input[type=search]")!;
+    const lista = prefijoPop.querySelector<HTMLElement>("[role=listbox]")!;
+    const nada = prefijoPop.querySelector<HTMLElement>(".prefijos-nada")!;
+    const paises = [...lista.querySelectorAll<HTMLElement>("[role=option]")];
+    const sinTildes = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    let visibles = paises;
+    let activo: HTMLElement | undefined;
+
+    const activar = (pais: HTMLElement | undefined, centrar = false) => {
+      activo?.classList.remove("is-activo");
+      activo = pais;
+      if (!pais) {
+        buscador.removeAttribute("aria-activedescendant");
+        return;
+      }
+      pais.classList.add("is-activo");
+      buscador.setAttribute("aria-activedescendant", pais.id);
+      // Solo la lista se mueve, no la página.
+      const arriba = pais.offsetTop - lista.offsetTop;
+      if (centrar) lista.scrollTop = arriba - (lista.clientHeight - pais.offsetHeight) / 2;
+      else if (arriba < lista.scrollTop) lista.scrollTop = arriba;
+      else if (arriba + pais.offsetHeight > lista.scrollTop + lista.clientHeight)
+        lista.scrollTop = arriba + pais.offsetHeight - lista.clientHeight;
+    };
+
+    const filtrar = () => {
+      const q = sinTildes(buscador.value.trim());
+      const digitos = /^\+?\d+$/.test(q) ? q.replace("+", "") : "";
+      const puntaje = (pais: HTMLElement) => {
+        if (!q) return 0;
+        if (digitos) {
+          const codigo = pais.dataset.codigo!;
+          if (codigo === digitos) return "principal" in pais.dataset ? 0 : 1;
+          return codigo.startsWith(digitos) ? 2 : -1;
+        }
+        const texto = pais.dataset.buscar!;
+        if (texto.startsWith(q) || texto.includes(` ${q}`)) return 0;
+        return texto.includes(q) ? 1 : -1;
+      };
+      const conPuntaje = paises.map((pais, i) => ({ pais, i, p: puntaje(pais) }));
+      visibles = conPuntaje
+        .filter((x) => x.p >= 0)
+        .sort((a, b) => a.p - b.p || a.i - b.i)
+        .map((x) => x.pais);
+      paises.forEach((pais) => (pais.hidden = true));
+      visibles.forEach((pais, orden) => {
+        pais.hidden = false;
+        pais.style.order = String(orden);
+      });
+      nada.hidden = visibles.length > 0;
+      lista.scrollTop = 0;
+      activar(visibles[0]);
+    };
+
+    const elegirPais = (pais: HTMLElement) => {
+      paises.forEach((p) => p.setAttribute("aria-selected", String(p === pais)));
+      prefijo.value = pais.dataset.codigo!;
+      prefijoBtn.querySelector(".prefijo-bandera")!.textContent = pais.querySelector(".prefijo-bandera")!.textContent;
+      prefijoBtn.querySelector(".pick-value")!.textContent = `+${pais.dataset.codigo}`;
+      prefijoBtn.setAttribute("aria-label", `${prefijoBtn.dataset.label}: ${pais.dataset.nombre} +${pais.dataset.codigo}`);
+      prefijo.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    const elegirYSeguir = (pais: HTMLElement) => {
+      elegirPais(pais);
+      cerrar();
+      whatsapp.focus({ preventScroll: true });
+      rebotar(prefijoBtn);
+    };
+
+    const abrirPrefijos = (conTeclado: boolean) => {
+      if (!conPopover) return;
+      // Si el campo todavía está entrando de costado, termina ya: el menú se
+      // ubica según dónde queda el botón, no a mitad de camino.
+      cambios.forEach((a) => a.finish());
+      buscador.value = "";
+      filtrar();
+      abrir(pickPrefijo, prefijoBtn, prefijoPop);
+      activar(paises.find((p) => p.getAttribute("aria-selected") === "true"), true);
+      // Abre siempre hacia abajo: si no entra, la página baja lo justo. Se
+      // mide con el alto real (offsetHeight): al abrir, la animación de
+      // entrada lo muestra un poco más chico.
+      const sobra = prefijoBtn.getBoundingClientRect().bottom + 8 + prefijoPop.offsetHeight - (innerHeight - 16);
+      if (sobra > 0) scrollBy({ top: sobra, behavior: moverse ? "smooth" : "auto" });
+      // En el celular, el teclado taparía la lista: el buscador se toca si
+      // hace falta. Con mouse o con el teclado, se escribe directo.
+      if (conTeclado || matchMedia("(pointer: fine)").matches) buscador.focus({ preventScroll: true });
+    };
+
+    prefijoBtn.addEventListener("click", (event) =>
+      abierto?.pop === prefijoPop ? cerrar(true) : abrirPrefijos(event.detail === 0),
+    );
+    prefijoBtn.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      abrirPrefijos(true);
+    });
+    buscador.addEventListener("input", filtrar);
+    buscador.addEventListener("keydown", (event) => {
+      const i = activo ? visibles.indexOf(activo) : -1;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const j = event.key === "ArrowDown" ? Math.min(i + 1, visibles.length - 1) : Math.max(i - 1, 0);
+        activar(visibles[j]);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (activo) elegirYSeguir(activo);
+      }
+    });
+    // Tocar la lista no le saca el foco al buscador.
+    prefijoPop.addEventListener("mousedown", (event) => {
+      if (event.target !== buscador) event.preventDefault();
+    });
+    lista.addEventListener("pointermove", (event) => {
+      const pais = (event.target as Element).closest<HTMLElement>("[role=option]");
+      if (pais && pais !== activo) activar(pais);
+    });
+    lista.addEventListener("click", (event) => {
+      const pais = (event.target as Element).closest<HTMLElement>("[role=option]");
+      if (pais) elegirYSeguir(pais);
+    });
+
+    // El país de quien visita, si su navegador lo dice (es-MX: México); si
+    // no, el del idioma de la página (el que viene elegido).
+    const region = navigator.languages
+      .map((l) => l.split("-")[1]?.toUpperCase())
+      .find((r) => r && paises.some((p) => p.dataset.value === r));
+    if (region) elegirPais(paises.find((p) => p.dataset.value === region)!);
+
+    // El número como lo guarda Supabase: "+", el código de país y el resto,
+    // de 8 a 15 dígitos en total. Lo escrito puede tener espacios, guiones,
+    // puntos y paréntesis, y el 0 de adelante de las llamadas de larga
+    // distancia (011…) se saca. Si empieza con "+", ya trae su código y se
+    // usa tal cual. En Argentina, WhatsApp quiere un 9 entre el 54 y el
+    // celular: si son los 10 dígitos de siempre, se agrega. Si no sirve, "".
+    const numero = (texto: string) => {
+      const limpio = texto.replace(/[\s().-]/g, "");
+      if (limpio.startsWith("+")) return /^\+[1-9]\d{7,14}$/.test(limpio) ? limpio : "";
+      let resto = limpio.replace(/^0+/, "");
+      if (!/^\d{4,14}$/.test(resto)) return "";
+      if (prefijo.value === "54" && resto.length === 10 && !resto.startsWith("9")) resto = `9${resto}`;
+      const todo = `${prefijo.value}${resto}`;
+      return /^[1-9]\d{7,14}$/.test(todo) ? `+${todo}` : "";
+    };
+
+    // --- Lo obligatorio: el nombre, el servicio, la confirmación y el
+    // correo o el número (según lo elegido; los mismos chequeos que hace
+    // Supabase, ver supabase/setup.sql). Mientras falte algo, "Enviar" se
+    // ve apagado (aria-disabled: se puede tocar igual). Tocarlo marca todo
+    // lo que falta: tiembla de costado, el borde y el label en rojo y, al
+    // lado del label, qué poner (.falta). Cada uno se desmarca apenas está
+    // bien. ---
+    const esCorreo = (texto: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(texto.trim());
+    const obligatorios: { ok: () => boolean; control: HTMLElement; tiembla: HTMLElement }[] = [
+      { ok: () => !!nombre.value.trim(), control: nombre, tiembla: nombre.closest(".flotante")! },
+      { ok: () => !!servicio.value, control: servicioBtn, tiembla: servicioBtn },
+      { ok: () => confirma.checked, control: confirma, tiembla: confirma.closest(".confirma")! },
+      {
+        ok: () => porDonde() !== "correo" || esCorreo(correo.value),
+        control: correo,
+        tiembla: correo.closest(".flotante")!,
+      },
+      {
+        ok: () => porDonde() !== "whatsapp" || !!numero(whatsapp.value),
+        control: whatsapp,
+        tiembla: whatsapp.closest(".telefono")!,
+      },
+    ];
+    const faltan = () => obligatorios.filter((o) => !o.ok());
+    const marcar = (o: (typeof obligatorios)[number], mal: boolean) => {
+      o.control.setAttribute("aria-invalid", String(mal));
+      o.control.closest(".campo, .confirma")!.classList.toggle("is-falta", mal);
+    };
+    const revisar = () => {
+      enviar.setAttribute("aria-disabled", String(faltan().length > 0));
+      obligatorios.forEach((o) => {
+        if (o.control.getAttribute("aria-invalid") === "true" && o.ok()) marcar(o, false);
+      });
+    };
+    form.addEventListener("input", revisar);
+    form.addEventListener("change", revisar);
+    revisar();
+
+    // Tiembla de costado, como un "no".
+    const temblar = (el: HTMLElement) => {
+      if (!moverse) return;
+      el.animate(
+        [
+          { translate: "0px" },
+          { translate: "-8px" },
+          { translate: "7px" },
+          { translate: "-5px" },
+          { translate: "3px" },
+          { translate: "0px" },
+        ],
+        { duration: 450, easing: "ease-out" },
+      );
+    };
+
+    // --- Envío ---
+    const error = section.querySelector<HTMLElement>("[data-error]")!;
+    const hecho = section.querySelector<HTMLElement>("[data-hecho]")!;
+    const avisar = (texto: string) => {
+      error.textContent = texto;
+      error.hidden = !texto;
+    };
+
+    // Enviado: una ventana arriba de todo que dice por dónde le voy a
+    // escribir. El formulario queda abajo tal cual.
+    const hechoDialogo = hecho as HTMLDialogElement;
+    const terminar = (via: string) => {
+      const texto = hecho.querySelector<HTMLElement>(".hecho-texto")!;
+      texto.textContent = (via === "whatsapp" ? texto.dataset.whatsapp : texto.dataset.correo) ?? "";
+      hechoDialogo.showModal();
+    };
+
+    // Se va achicándose y desvaneciéndose; recién después se cierra.
+    let cerrando = false;
+    const cerrarHecho = () => {
+      if (!hechoDialogo.open || cerrando) return;
+      if (!moverse) return hechoDialogo.close();
+      cerrando = true;
+      const salida = { duration: 180, easing: "cubic-bezier(0.4, 0, 1, 1)" };
+      hechoDialogo.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.94 }], salida);
+      hechoDialogo.animate([{ opacity: 1 }, { opacity: 0 }], { ...salida, pseudoElement: "::backdrop" });
+      setTimeout(() => {
+        hechoDialogo.close();
+        cerrando = false;
+      }, 170);
+    };
+    hecho.querySelectorAll("[data-hecho-cerrar]").forEach((boton) => boton.addEventListener("click", cerrarHecho));
+    // Al cerrarla, el foco vuelve a "Enviar": mientras se mandaba estuvo
+    // desactivado y lo perdió, así que el navegador no sabe dónde dejarlo.
+    hechoDialogo.addEventListener("close", () => enviar.focus({ preventScroll: true }));
+    // Escape: con la misma salida.
+    hechoDialogo.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      cerrarHecho();
+    });
+    // Tocando afuera de la tarjeta (en el fondo oscuro).
+    hechoDialogo.addEventListener("click", (event) => {
+      if (event.target !== hechoDialogo) return;
+      const r = hechoDialogo.getBoundingClientRect();
+      const adentro =
+        event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+      if (!adentro) cerrarHecho();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      cerrar();
+      const lista = faltan();
+      if (lista.length) {
+        // Todo lo que falta, marcado a la vez. Si el primero quedó fuera de
+        // la pantalla, se baja (o sube) hasta él y tiembla al llegar.
+        const primero = lista[0];
+        const caja = primero.tiembla.getBoundingClientRect();
+        const aLaVista = caja.top >= 80 && caja.bottom <= innerHeight;
+        lista.forEach((o) => marcar(o, true));
+        primero.control.focus({ preventScroll: true });
+        if (!aLaVista) primero.tiembla.scrollIntoView({ block: "center", behavior: moverse ? "smooth" : "auto" });
+        setTimeout(() => lista.forEach((o) => temblar(o.tiembla)), aLaVista ? 0 : 450);
+        return;
+      }
+      const via = porDonde()!;
+      // El servicio y el presupuesto, con su clave fija (data-clave).
+      const clave = (menu: string) =>
+        section.querySelector<HTMLElement>(`#${menu} [aria-selected="true"]`)?.dataset.clave ?? "";
+      const datos = {
+        name: nombre.value.trim(),
+        service: clave("contacto-servicio"),
+        budget: clave("contacto-presupuesto"),
+        deadline: campo("fecha").value,
+        language: idioma,
+        // Lo opcional, solo si escribió algo.
+        ...(empresa.value.trim() && { company: empresa.value.trim() }),
+        ...(detalles.value.trim() && { details: detalles.value.trim() }),
+      };
+      avisar("");
+
+      // Llega igual por las dos: con el correo o con el número.
+      enviar.disabled = true;
+      enviar.setAttribute("aria-busy", "true");
+      try {
+        await sendLead(
+          via === "whatsapp" ? { ...datos, whatsapp: numero(whatsapp.value) } : { ...datos, email: correo.value.trim() },
+        );
+        terminar(via);
+      } catch {
+        avisar(textos.envio);
+      } finally {
+        enviar.disabled = false;
+        enviar.removeAttribute("aria-busy");
+      }
+    });
+  }
+</script>
+
+<style>
+  /* Última sección: arriba no lleva espacio (lo deja la de antes) y abajo,
+     el espacio entre secciones hasta el pie de página. Al llegar desde un
+     link (#contacto), el título queda debajo de la barra fija de arriba (la
+     flecha mide 52px), con aire. */
+  .contacto {
+    --pill: color-mix(in oklab, var(--fg) 7%, var(--bg));
+    --pill-hover: color-mix(in oklab, var(--fg) 11%, var(--bg));
+    --borde: var(--line);
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    padding: 0 max(16px, 5vw) var(--space-section);
+    scroll-margin-top: calc(max(16px, 2.5vw) + 52px + 32px);
+    /* Las palabras del título entran desde los costados: sin esto, en el
+       celular habría scroll de costado mientras llegan (clip, no hidden;
+       los menús y el calendario flotan en otra capa igual). */
+    overflow-x: clip;
+  }
+
+  /* Título en azul y descripción en gris, centrados, como en los
+     servicios. */
+  .contacto-head {
+    margin: 0 auto var(--space-title);
+    text-align: center;
+  }
+
+  .contacto-title {
+    margin: 0;
+    color: var(--azul);
+    font-size: clamp(2.25rem, 1.6rem + 2.2vw, 3.25rem);
+    text-wrap: balance;
+  }
+
+  .contacto-desc {
+    max-width: 32em;
+    margin: 12px auto 0;
+    color: var(--muted);
+    font-size: clamp(1.05rem, 0.98rem + 0.3vw, 1.2rem);
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  /* El formulario va directo sobre el fondo de la página, centrado. */
+  .cuerpo {
+    display: grid;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .cuerpo > * {
+    min-width: 0;
+  }
+
+  /* Una cosa debajo de la otra. */
+  .brief {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .campo[hidden],
+  .brief [hidden] {
+    display: none;
+  }
+
+  .etiqueta {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .opcional {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  /* Las cajas: para escribir, el recuadro y los que abren el calendario y
+     los menús. */
+  .caja {
+    width: 100%;
+    min-height: 56px;
+    padding: 0 20px;
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    background: var(--pill);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.05rem;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .caja::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  input.caja,
+  textarea.caja {
+    caret-color: var(--lima);
+  }
+
+  /* Escribiendo (o con el menú abierto, abajo): un marco azul macizo, sin
+     aro transparente alrededor. El borde y una línea por dentro: se ve de
+     2px sin mover nada. */
+  input.caja:focus,
+  textarea.caja:focus {
+    outline: none;
+    border-color: var(--azul);
+    box-shadow: inset 0 0 0 1px var(--azul);
+  }
+
+  .detalles {
+    display: block;
+    min-height: 8.5em;
+    line-height: 1.55;
+    resize: vertical;
+  }
+
+  /* Las cajas para escribir: el texto de ayuda (.flota) está adentro, en
+     gris, donde va lo escrito. Al tocar la caja (o si ya tiene algo) sube
+     arriba a la izquierda, más chico, y lo escrito va debajo. El input
+     tiene un placeholder de un espacio solo para saber si está vacío
+     (:placeholder-shown). */
+  .flotante {
+    position: relative;
+    display: block;
+  }
+
+  .flotante .caja {
+    min-height: 60px;
+    padding-top: 24px;
+    padding-bottom: 8px;
+  }
+
+  .flotante .detalles {
+    padding-top: 30px;
+    padding-bottom: 12px;
+  }
+
+  .flota {
+    position: absolute;
+    top: 0;
+    left: 21px;
+    right: 21px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 1.05rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transform-origin: left top;
+    translate: 0 19px;
+    transition:
+      translate 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      scale 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .flotante:has(.detalles) .flota {
+    translate: 0 16px;
+  }
+
+  /* Arriba, al 75%. Más chico entra más: el ancho crece en la misma
+     proporción (un tercio más), para que no se corte antes de tiempo. */
+  .flotante:focus-within .flota,
+  .flotante:has(.caja:not(:placeholder-shown)) .flota {
+    right: calc(21px - (100% - 42px) / 3);
+    translate: 0 9px;
+    scale: 0.75;
+  }
+
+  /* Los que abren el calendario y los menús: el ícono en lima, lo elegido
+     y la flechita. Sin elegir (el servicio, al principio), el texto en
+     gris, como el de ayuda de las cajas. Con el menú abierto, borde azul. */
+  .pick-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-right: 16px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pick-btn:hover {
+    background: var(--pill-hover);
+  }
+
+  .pick-btn[aria-expanded="true"] {
+    border-color: var(--azul);
+    box-shadow: inset 0 0 0 1px var(--azul);
+  }
+
+  .pick-btn:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .pick-btn.is-vacio .pick-value {
+    color: var(--muted);
+  }
+
+  .pick-btn.is-vacio .caja-icono {
+    color: var(--muted);
+  }
+
+  .caja-icono {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--lima);
+  }
+
+  .pick-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chev {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--muted);
+    transition: rotate 0.25s ease;
+  }
+
+  .pick-btn[aria-expanded="true"] .chev {
+    rotate: 180deg;
+  }
+
+  /* El correo y el WhatsApp, en el mismo lugar: al cambiar, uno sale y el
+     otro entra (el script) sin mover lo de abajo. */
+  .via-campos {
+    display: grid;
+  }
+
+  .via-campos > .campo {
+    grid-area: 1 / 1;
+  }
+
+  /* El WhatsApp: el código de país (bandera y número, abre el menú) y, al
+     lado, el resto del número. */
+  .telefono {
+    display: flex;
+    gap: 10px;
+  }
+
+  .telefono .flotante {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .prefijo {
+    flex: none;
+  }
+
+  .prefijo-btn {
+    width: auto;
+    min-height: 60px;
+    gap: 8px;
+    padding: 0 12px 0 16px;
+  }
+
+  .prefijo-btn .pick-value {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .prefijo-bandera {
+    flex: none;
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+
+  /* El menú de los países: el buscador arriba y la lista, de alto fijo
+     (no cambia de tamaño al buscar), con su propio scroll. */
+  .menu.prefijos:popover-open {
+    width: min(340px, calc(100vw - 24px));
+    gap: 6px;
+  }
+
+  .prefijos-buscar {
+    position: relative;
+  }
+
+  .prefijos-buscar svg {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    width: 20px;
+    height: 20px;
+    color: var(--muted);
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+
+  .prefijos-buscar input {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 16px 0 44px;
+    border: 1px solid var(--borde);
+    border-radius: 23px;
+    background: var(--pill);
+    color: var(--fg);
+    font: inherit;
+    caret-color: var(--lima);
+    appearance: none;
+  }
+
+  .prefijos-buscar input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .prefijos-buscar input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .prefijos-buscar input:focus {
+    outline: none;
+    border-color: var(--azul);
+    box-shadow: inset 0 0 0 1px var(--azul);
+  }
+
+  .prefijos-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: min(300px, 45vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* La barra de scroll, solo la barrita: sin el carril de fondo. */
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--fg) 28%, transparent) transparent;
+  }
+
+  .prefijos-lista::-webkit-scrollbar {
+    width: 6px;
+    background: transparent;
+  }
+
+  .prefijos-lista::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .prefijos-lista::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--fg) 28%, transparent);
+  }
+
+  .prefijos-lista .opt[hidden] {
+    display: none;
+  }
+
+  .prefijo-pais {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .prefijo-codigo {
+    flex: none;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .opt[aria-selected="true"] .prefijo-codigo {
+    color: inherit;
+  }
+
+  /* Acá el recuadro gris lo lleva .is-activo (lo mueven las flechas y el
+     mouse), no :hover: así nunca hay dos marcados. */
+  .prefijos .opt:hover {
+    background: none;
+  }
+
+  .prefijos .opt.is-activo {
+    background: color-mix(in oklab, var(--fg) 12%, transparent);
+  }
+
+  .prefijos .opt[aria-selected="true"] {
+    background: color-mix(in oklab, var(--lima) 14%, transparent);
+  }
+
+  .prefijos .opt[aria-selected="true"].is-activo {
+    background: color-mix(in oklab, var(--lima) 20%, transparent);
+  }
+
+  .prefijos-nada {
+    position: absolute;
+    top: 76px;
+    right: 24px;
+    left: 24px;
+    margin: 0;
+    color: var(--muted);
+    text-align: center;
+    white-space: normal;
+  }
+
+  /* Por dónde responder: un interruptor, una píldora con los dos lados
+     (el ícono y el nombre). Sobre lo elegido, la bola azul se desliza con
+     rebote; el rebote se pasa de largo por debajo del borde (el
+     interruptor la recorta). Se cambia tocando el otro lado, arrastrando
+     la bola (el script le pone --lado mientras tanto, de 0 a 1) o con las
+     flechas. Los círculos de las opciones no se ven, pero siguen ahí: los
+     usan el teclado y los lectores de pantalla. */
+  .interruptor {
+    --lado: 0;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 5px;
+    overflow: hidden;
+    border: 1px solid var(--borde);
+    border-radius: 999px;
+    background: var(--pill);
+    user-select: none;
+    -webkit-user-select: none;
+    /* Arrastrar de costado mueve la bola; para arriba y abajo, la página. */
+    touch-action: pan-y;
+  }
+
+  .interruptor:has(input[value="whatsapp"]:checked) {
+    --lado: 1;
+  }
+
+  /* La bola va encima de los lados (los clicks la atraviesan) y adentro
+     lleva una copia de los dos en oscuro, que se corre al revés que ella:
+     las letras quedan quietas y cambian de color justo en su borde. Las
+     dos con el mismo movimiento, para que no se desfasen. */
+  .interruptor-bola {
+    position: absolute;
+    z-index: 1;
+    top: 5px;
+    bottom: 5px;
+    left: 5px;
+    width: calc(50% - 5px);
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--azul);
+    pointer-events: none;
+    translate: calc(var(--lado) * 100%) 0;
+    transition:
+      translate 0.55s var(--spring),
+      scale 0.2s ease;
+  }
+
+  .interruptor-copia {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 200%;
+    translate: calc(var(--lado) * -50%) 0;
+    transition: translate 0.55s var(--spring);
+  }
+
+  .interruptor-copia .interruptor-lado {
+    color: var(--azul-oscuro);
+  }
+
+  /* Apretando, la bola se achica un poco; arrastrando, va pegada al dedo. */
+  .interruptor:active .interruptor-bola {
+    scale: 0.97;
+  }
+
+  .interruptor.is-arrastrando .interruptor-bola {
+    transition: scale 0.2s ease;
+  }
+
+  .interruptor.is-arrastrando .interruptor-copia {
+    transition: none;
+  }
+
+  .interruptor-lado {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 50px;
+    padding: 0 12px;
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 0.3s ease;
+  }
+
+  .interruptor-lado:hover {
+    color: var(--fg);
+  }
+
+  .interruptor.is-arrastrando .interruptor-lado {
+    cursor: grabbing;
+  }
+
+  .interruptor-lado svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+  }
+
+  .interruptor-lado input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .interruptor:has(input:focus-visible) {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .interruptor-bola,
+    .interruptor-copia {
+      transition: none;
+    }
+  }
+
+  /* Lo que falta al querer enviar: el borde en rojo (gana aunque tenga el
+     foco), el label en rojo y, al lado, entre paréntesis, qué poner. */
+  .brief .caja[aria-invalid="true"],
+  .confirma input[aria-invalid="true"] {
+    border-color: var(--rojo);
+  }
+
+  .falta {
+    display: none;
+    font-weight: 500;
+  }
+
+  .is-falta .falta {
+    display: inline;
+  }
+
+  .is-falta .etiqueta,
+  .confirma.is-falta {
+    color: var(--rojo);
+  }
+
+  .caja[aria-invalid="true"]:focus {
+    box-shadow: inset 0 0 0 1px var(--rojo);
+  }
+
+  /* Menús: flotan en la capa de arriba de todo (popover) y el script los
+     pone debajo de su campo. Cerrados, el navegador los esconde: acá no se
+     les toca el display salvo abiertos. */
+  .menu {
+    position: absolute;
+    inset: auto;
+    margin: 0;
+    max-width: calc(100vw - 24px);
+    padding: 6px;
+    border: 1px solid var(--borde);
+    border-radius: 28px;
+    background: color-mix(in oklab, var(--fg) 9%, var(--bg));
+    color: var(--fg);
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.3;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+    transform-origin: top left;
+  }
+
+  .menu[data-lado="arriba"] {
+    transform-origin: bottom left;
+  }
+
+  .menu:popover-open {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* Cada opción, como los idiomas del menú de arriba: con el mouse (o las
+     flechas) encima aparece su recuadro gris; la elegida lo tiene siempre,
+     en lima, sin tilde. De una línea, una píldora. */
+  .opt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 22px;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .opt:hover,
+  .opt:focus-visible {
+    background: color-mix(in oklab, var(--fg) 12%, transparent);
+  }
+
+  /* Los servicios: el ícono y, debajo del nombre, para quién es. */
+  .opt:has(.opt-pista) {
+    min-height: 60px;
+    padding-block: 8px;
+  }
+
+  .opt-icon {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--muted);
+  }
+
+  .opt-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .opt-pista {
+    color: var(--muted);
+    font-size: 0.85rem;
+    white-space: normal;
+  }
+
+  .opt[aria-selected="true"] {
+    background: color-mix(in oklab, var(--lima) 14%, transparent);
+    color: var(--lima);
+    font-weight: 700;
+  }
+
+  .opt[aria-selected="true"] .opt-icon {
+    color: var(--lima);
+  }
+
+  .opt[aria-selected="true"]:hover,
+  .opt[aria-selected="true"]:focus-visible {
+    background: color-mix(in oklab, var(--lima) 20%, transparent);
+  }
+
+  .opt-pista {
+    font-weight: 500;
+  }
+
+  /* Calendario: el mes con flechas a los costados, los días de la semana
+     (empieza el lunes) y seis semanas fijas, para que no cambie de alto
+     (las que sobran, con los días de los meses de al lado, apagados). */
+  .menu.cal:popover-open {
+    display: block;
+    width: min(328px, calc(100vw - 24px));
+    padding: 10px 12px 12px;
+  }
+
+  .cal-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .cal-mes {
+    flex: 1;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .cal-nav {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--fg);
+    cursor: pointer;
+  }
+
+  .cal-nav svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .cal-nav:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+  }
+
+  .cal-nav:disabled {
+    opacity: 0.25;
+    cursor: default;
+  }
+
+  .cal-semana,
+  .cal-dias {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .cal-semana {
+    padding: 6px 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .cal-dias {
+    gap: 2px 0;
+  }
+
+  .cal-dia {
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: 100%;
+    max-width: 42px;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+
+  .cal-dia:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--fg) 10%, transparent);
+  }
+
+  .cal-dia:disabled {
+    color: color-mix(in oklab, var(--fg) 28%, transparent);
+    cursor: default;
+  }
+
+  .cal-dia.is-fuera {
+    color: color-mix(in oklab, var(--fg) 14%, transparent);
+  }
+
+  /* Hoy, con un aro azul; el elegido, en lima como el botón principal. */
+  .cal-dia[aria-current="date"] {
+    box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--azul) 70%, transparent);
+  }
+
+  .cal-dia[aria-pressed="true"] {
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-weight: 700;
+  }
+
+  .cal-nav:focus-visible,
+  .cal-dia:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 1px;
+  }
+
+  /* Confirmación: un círculo que se llena de lima con la tilde. */
+  .confirma {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: fit-content;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .confirma:has(input:checked) {
+    color: var(--fg);
+  }
+
+  .confirma input {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    border: 1px solid var(--borde);
+    border-radius: 50%;
+    background: var(--pill);
+    cursor: pointer;
+    appearance: none;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .confirma input:checked {
+    border-color: var(--lima);
+    background: var(--lima)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%234c5a16' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 16px no-repeat;
+  }
+
+  .confirma input:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .error {
+    margin: -8px 0 0;
+    padding-left: 20px;
+    color: var(--rojo);
+    font-size: 0.9rem;
+  }
+
+  /* "Enviar": pastilla lima a todo el ancho, como "Iniciar proyecto", con
+     el ícono de por dónde responder a la izquierda: el sobre o el globito
+     de WhatsApp. El ícono va quieto, junto al texto: con el mouse encima
+     se achica todo el botón, nada más. */
+  .enviar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 60px;
+    margin-top: 4px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 0.3s ease,
+      color 0.3s ease,
+      transform 0.25s var(--spring);
+  }
+
+  /* Mientras falte algo: apagado, sin el efecto del mouse. Se puede tocar
+     igual (marca lo que falta). Al completarse todo, se prende. */
+  .enviar[aria-disabled="true"] {
+    background: color-mix(in oklab, var(--lima) 16%, var(--bg));
+    color: color-mix(in oklab, var(--lima) 55%, var(--bg));
+    cursor: not-allowed;
+  }
+
+  .enviar[aria-disabled="true"]:hover,
+  .enviar[aria-disabled="true"]:active {
+    background: color-mix(in oklab, var(--lima) 16%, var(--bg));
+    transform: none;
+  }
+
+  /* Centrado con la palabra: "Enviar" es casi toda minúsculas, que quedan
+     más abajo que el centro de la línea; 1px más abajo, el ícono queda a
+     la altura de las letras. */
+  .enviar-via {
+    display: none;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    translate: 0 1px;
+  }
+
+  .brief[data-respuesta="correo"] .enviar-correo,
+  .brief[data-respuesta="whatsapp"] .enviar-wa {
+    display: block;
+  }
+
+  .enviar:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  @media (hover: hover) {
+    .enviar:hover {
+      transform: scale(0.98);
+    }
+  }
+
+  .enviar:active {
+    transform: scale(0.95);
+    transition-duration: 0.08s;
+  }
+
+  .enviar:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+
+  .enviar:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  /* Enviado: una ventana arriba de todo, como los menús (mismo fondo y
+     borde), con el fondo de la página oscurecido y desenfocado. Adentro, la
+     tilde lima, el título, el gracias y "Listo". */
+  .hecho {
+    position: fixed;
+    width: min(420px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 44px 28px 28px;
+    border: 1px solid var(--borde);
+    border-radius: 32px;
+    background: color-mix(in oklab, var(--fg) 9%, var(--bg));
+    color: var(--fg);
+    text-align: center;
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  }
+
+  .hecho[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hecho::backdrop {
+    background: rgb(0 0 0 / 0.55);
+    backdrop-filter: blur(6px);
+  }
+
+  .hecho-cerrar {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .hecho-cerrar svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .hecho-cerrar:hover {
+    background: color-mix(in oklab, var(--fg) 12%, transparent);
+    color: var(--fg);
+  }
+
+  .hecho-cerrar:focus-visible,
+  .hecho-listo:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .hecho-listo {
+    width: 100%;
+    min-height: 54px;
+    margin-top: 28px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 0.3s ease,
+      transform 0.25s var(--spring);
+  }
+
+  .hecho-listo:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  @media (hover: hover) {
+    .hecho-listo:hover {
+      transform: scale(0.98);
+    }
+  }
+
+  .hecho-check {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+  }
+
+  .hecho-check svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hecho-titulo {
+    margin: 22px 0 0;
+    font-size: clamp(1.6rem, 1.4rem + 1vw, 2.1rem);
+  }
+
+  .punto {
+    color: var(--lima);
+  }
+
+  .hecho-texto {
+    max-width: 34ch;
+    margin: 12px 0 0;
+    color: var(--muted);
+    font-size: 1.05rem;
+    text-wrap: balance;
+  }
+
+  /* Entrada: cada parte del formulario sube, una detrás de la otra (--i),
+     desenfocada al principio. Hasta que el script marca la sección
+     (.is-in), quedan invisibles. */
+  @media (prefers-reduced-motion: no-preference) {
+    .contacto {
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .contacto-head {
+      --t-title: var(--d, 0s);
+      --t-desc: calc(var(--d, 0s) + 0.6s);
+    }
+
+    .is-armed .cuerpo:not(.is-in) .pieza {
+      opacity: 0;
+    }
+
+    .cuerpo.is-in .pieza {
+      animation: subir 0.8s var(--ease) calc(var(--d, 0s) + 0.15s + var(--i) * 0.07s) backwards;
+    }
+
+    .menu:popover-open {
+      animation: menu-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .menu[data-lado="arriba"]:popover-open {
+      animation-name: menu-in-arriba;
+    }
+
+    /* La ventana entra creciendo con rebote; el fondo se oscurece. */
+    .hecho[open] {
+      animation: hecho-in 0.5s var(--spring);
+    }
+
+    .hecho[open]::backdrop {
+      animation: fundido 0.3s ease;
+    }
+
+    .hecho[open] .hecho-check {
+      animation: pop 0.6s var(--spring) 0.12s both;
+    }
+  }
+
+  @keyframes subir {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+  }
+
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.97);
+    }
+  }
+
+  @keyframes menu-in-arriba {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      transform: scale(0);
+    }
+  }
+
+  @keyframes hecho-in {
+    from {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+
+  @keyframes fundido {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

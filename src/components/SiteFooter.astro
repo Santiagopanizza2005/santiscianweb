@@ -1,47 +1,89 @@
 ---
-// Pie de página azul: el nombre del club a todo lo ancho, centrado, con la
-// frase debajo. Más abajo, bajo el título "Herramientas", los links en
-// columna a la izquierda (Inicio, las secciones, Newsletter y Contacto, que
-// abren sus ventanas, y las redes si hay) y "Únete al Discord" solo a la
-// derecha.
-import { NAV } from "../data/nav";
+// Pie de página azul. Arriba, "Ublyo." a todo lo ancho, centrado, con la
+// frase de qué es debajo. Más abajo, cuatro columnas (en pantallas más
+// angostas se acomodan en dos filas):
+// - Enlaces: Inicio y las secciones de la portada, las mismas del menú de
+//   arriba (src/data/nav.ts).
+// - Sistemas: nuestros sistemas propios (src/data/sistemas.ts).
+// - Idioma: los tres, cada uno con su bandera; el de la página, marcado. Al
+//   elegir uno queda guardado, como en el menú, y se pasa a esa versión de
+//   la página, de nuevo acá abajo (#pie).
+// - Hablemos: "Iniciar proyecto" (el destacado), "Agendar meet"
+//   (src/lib/meet.ts) y las redes, si hay (src/data/social.ts).
+// Abajo de todo, el ©.
+import { FAQ, NAV } from "../data/nav";
+import { SISTEMAS, SISTEMAS_LABEL } from "../data/sistemas";
 import { SOCIALS } from "../data/social";
-import { DISCORD_ICON_PATH, DISCORD_URL } from "../lib/discord";
+import { BANDERA, IDIOMAS, INICIO, LANG, NOMBRES, aPortada, idiomaDe, type Textos } from "../lib/idioma";
+import { MEET_HREF, MEET_LABEL, MEET_LOGO, MEET_VIEWBOX } from "../lib/meet";
+import { PROJECT_HREF, PROJECT_ICON_PATH, PROJECT_ICON_VIEWBOX, PROJECT_LABEL } from "../lib/project";
 
+interface Props {
+  /** Esta página en cada idioma (ver layouts/Base.astro). */
+  alternos?: Textos;
+}
+
+const { alternos = INICIO } = Astro.props;
 const year = new Date().getFullYear();
+const idioma = idiomaDe(Astro.url);
+const T: Textos<{
+  frase: string;
+  enlaces: string;
+  inicio: string;
+  idioma: string;
+  hablemos: string;
+  derechos: string;
+}> = {
+  es: {
+    frase: "Estudio de agentes de IA para empresas. Un equipo chico, dedicado a cada cliente.",
+    enlaces: "Enlaces",
+    inicio: "Inicio",
+    idioma: "Idioma",
+    hablemos: "Hablemos",
+    derechos: "Todos los derechos reservados.",
+  },
+  en: {
+    frase: "An AI agent studio for businesses. A small team, dedicated to every client.",
+    enlaces: "Links",
+    inicio: "Home",
+    idioma: "Language",
+    hablemos: "Let’s talk",
+    derechos: "All rights reserved.",
+  },
+  pt: {
+    frase: "Estúdio de agentes de IA para empresas. Uma equipe pequena, dedicada a cada cliente.",
+    enlaces: "Links",
+    inicio: "Início",
+    idioma: "Idioma",
+    hablemos: "Vamos conversar",
+    derechos: "Todos os direitos reservados.",
+  },
+};
+const t = T[idioma];
 
 // "#top" sube al principio de la página aunque no haya nada con ese id.
-const LINKS = [{ label: "Inicio", href: "#top", modal: undefined }, ...NAV];
+// Fuera de la portada, todos llevan a la portada (a su sección).
+const LINKS = [
+  { label: t.inicio, href: "#top" },
+  ...NAV.map((link) => ({ label: link.label[idioma], href: link.href })),
+  FAQ,
+].map((link) => ({ ...link, href: aPortada(Astro.url, link.href) }));
 ---
 
-<footer class="footer">
+<footer class="footer" id="pie">
   <div class="footer-inner">
-    <p class="footer-name">Club de desarrolladores<span class="punto">.</span></p>
-    <p class="footer-tagline">Apps para iPhone y una comunidad para crearlas en español.</p>
+    <p class="footer-name">Ublyo<span class="punto">.</span></p>
+    <p class="footer-tagline">{t.frase}</p>
 
-    <div class="footer-row">
-      <nav class="footer-nav" aria-labelledby="footer-nav-title">
-        <h2 class="footer-heading" id="footer-nav-title">Herramientas</h2>
+    <div class="footer-grid">
+      <nav class="footer-col col-enlaces" aria-labelledby="pie-enlaces">
+        <h2 class="footer-heading" id="pie-enlaces">{t.enlaces}</h2>
         <ul class="footer-links">
           {
             LINKS.map((link) => (
               <li>
-                <a
-                  class="footer-link"
-                  href={link.href}
-                  data-open-modal={link.modal}
-                  aria-haspopup={link.modal ? "dialog" : undefined}
-                >
+                <a class="footer-link" href={link.href}>
                   {link.label}
-                </a>
-              </li>
-            ))
-          }
-          {
-            SOCIALS.map((social) => (
-              <li>
-                <a class="footer-link" href={social.href} target="_blank" rel="noopener">
-                  {social.name}
                 </a>
               </li>
             ))
@@ -49,17 +91,109 @@ const LINKS = [{ label: "Inicio", href: "#top", modal: undefined }, ...NAV];
         </ul>
       </nav>
 
-      <a class="footer-discord" href={DISCORD_URL} data-open-modal="join-modal" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path fill="currentColor" d={DISCORD_ICON_PATH}></path>
-        </svg>
-        Únete al Discord
-      </a>
+      <div class="footer-col col-sistemas">
+        <h2 class="footer-heading" id="pie-sistemas">{SISTEMAS_LABEL[idioma]}</h2>
+        <ul class="footer-links" aria-labelledby="pie-sistemas">
+          {
+            SISTEMAS.map((sistema) => (
+              <li>
+                <a class="footer-link con-icono" href={sistema.href || undefined}>
+                  <svg class="footer-icono trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    {sistema.icono.map((d) => (
+                      <path d={d} />
+                    ))}
+                  </svg>
+                  {sistema.nombre}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="footer-col col-idioma">
+        <h2 class="footer-heading" id="pie-idioma">{t.idioma}</h2>
+        <ul class="footer-links" aria-labelledby="pie-idioma">
+          {
+            IDIOMAS.map((id) => (
+              <li>
+                <a
+                  class="footer-link con-icono"
+                  href={`${alternos[id]}#pie`}
+                  hreflang={LANG[id]}
+                  lang={LANG[id]}
+                  data-idioma={id}
+                  aria-current={id === idioma ? "true" : undefined}
+                >
+                  <img
+                    class="footer-bandera"
+                    src={BANDERA[id]}
+                    alt=""
+                    width="21"
+                    height="14"
+                    loading="lazy"
+                    decoding="async"
+                    draggable="false"
+                  />
+                  {NOMBRES[id]}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="footer-col col-hablemos">
+        <h2 class="footer-heading">{t.hablemos}</h2>
+        <div class="footer-botones">
+          <a class="footer-boton is-project" href={aPortada(Astro.url, PROJECT_HREF)}>
+            <svg viewBox={PROJECT_ICON_VIEWBOX} aria-hidden="true" focusable="false">
+              <path fill="currentColor" d={PROJECT_ICON_PATH}></path>
+            </svg>
+            {PROJECT_LABEL[idioma]}
+          </a>
+          <a class="footer-boton is-meet" href={MEET_HREF[idioma]}>
+            <svg viewBox={MEET_VIEWBOX} aria-hidden="true" focusable="false">
+              <path fill="currentColor" fill-rule="evenodd" d={MEET_LOGO}></path>
+            </svg>
+            {MEET_LABEL[idioma]}
+          </a>
+        </div>
+        {
+          SOCIALS.length > 0 && (
+            <ul class="footer-links footer-redes">
+              {SOCIALS.map((social) => (
+                <li>
+                  <a class="footer-link" href={social.href} target="_blank" rel="noopener">
+                    {social.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </div>
     </div>
 
-    <p class="footer-legal">© {year} Santi Scian</p>
+    <p class="footer-legal">© {year} Ublyo. {t.derechos}</p>
   </div>
 </footer>
+
+<script>
+  import { CLAVE_IDIOMA } from "../lib/idioma";
+
+  // Elegir un idioma lo guarda (manda sobre el del navegador en las próximas
+  // visitas, como en el menú) y sigue el link. El de la página no lleva a
+  // ningún lado.
+  document.querySelectorAll<HTMLAnchorElement>(".footer [data-idioma]").forEach((link) =>
+    link.addEventListener("click", (event) => {
+      try {
+        localStorage.setItem(CLAVE_IDIOMA, link.dataset.idioma ?? "");
+      } catch {}
+      if (link.hasAttribute("aria-current")) event.preventDefault();
+    }),
+  );
+</script>
 
 <style>
   /* Bloque azul a todo el ancho, con las esquinas de arriba redondeadas. */
@@ -77,23 +211,16 @@ const LINKS = [{ label: "Inicio", href: "#top", modal: undefined }, ...NAV];
     padding: clamp(56px, 9vh, 96px) max(16px, 5vw) max(28px, 4vh);
   }
 
-  /* "Club de desarrolladores." en una línea que ocupa todo el ancho. En
-     pantallas angostas va en dos líneas, más grande. */
+  /* "Ublyo." en una línea que ocupa todo el ancho, en cualquier pantalla:
+     mide 3.37 veces la letra, y con ancho / 3.5 queda un margen para que no
+     se salga. */
   .footer-name {
     margin: 0;
     font-family: var(--f-fun);
-    font-size: calc(100cqi / 13.6);
+    font-size: calc(100cqi / 3.5);
     line-height: 1;
     text-align: center;
     white-space: nowrap;
-  }
-
-  @media (max-width: 600px) {
-    .footer-name {
-      font-size: calc(100cqi / 9.1);
-      white-space: normal;
-      text-wrap: balance;
-    }
   }
 
   .punto {
@@ -110,17 +237,63 @@ const LINKS = [{ label: "Inicio", href: "#top", modal: undefined }, ...NAV];
     text-wrap: balance;
   }
 
-  /* Links en columna a la izquierda y Discord a la derecha. */
-  .footer-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 32px;
-    margin-top: clamp(48px, 8vh, 80px);
+  /* Las cuatro columnas en una fila. Hablemos, del ancho de sus botones. */
+  .footer-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-areas: "enlaces sistemas idioma hablemos";
+    gap: 40px 32px;
+    margin-top: clamp(56px, 9vh, 88px);
   }
 
-  /* Título de la columna de links, con la letra de los títulos. */
+  .footer-col {
+    align-self: start;
+    min-width: 0;
+  }
+
+  .col-enlaces {
+    grid-area: enlaces;
+  }
+
+  .col-sistemas {
+    grid-area: sistemas;
+  }
+
+  .col-idioma {
+    grid-area: idioma;
+  }
+
+  .col-hablemos {
+    grid-area: hablemos;
+  }
+
+  /* Tablet: Sistemas e Idioma, uno debajo del otro en la columna del medio
+     (la segunda fila se lleva lo que sobra del alto de Enlaces). */
+  @media (max-width: 899px) {
+    .footer-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        "enlaces sistemas hablemos"
+        "enlaces idioma hablemos";
+    }
+  }
+
+  /* Celular: Enlaces a la izquierda, Sistemas e Idioma a la derecha, y
+     Hablemos debajo, a todo el ancho. */
+  @media (max-width: 600px) {
+    .footer-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
+      grid-template-areas:
+        "enlaces sistemas"
+        "enlaces idioma"
+        "hablemos hablemos";
+      column-gap: 16px;
+    }
+  }
+
+  /* Título de cada columna, con la letra de los títulos. */
   .footer-heading {
     margin: 0 0 12px;
     color: var(--azul-oscuro);
@@ -130,6 +303,8 @@ const LINKS = [{ label: "Inicio", href: "#top", modal: undefined }, ...NAV];
     line-height: 1.2;
   }
 
+  /* El texto de los links queda alineado con el título: la pastilla del
+     mouse sobresale a la izquierda. */
   .footer-links {
     display: flex;
     flex-direction: column;
@@ -141,35 +316,77 @@ const LINKS = [{ label: "Inicio", href: "#top", modal: undefined }, ...NAV];
   }
 
   .footer-link {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
     padding: 7px 12px;
     border-radius: 999px;
     color: color-mix(in oklab, var(--azul-oscuro) 80%, var(--azul));
     font-size: 1.05rem;
     font-weight: 600;
     text-decoration: none;
+    white-space: nowrap;
     transition:
       color 0.15s ease,
       background-color 0.15s ease;
   }
 
-  .footer-link:hover {
+  .footer-link[href]:hover {
     background: color-mix(in oklab, var(--azul-oscuro) 10%, transparent);
     color: var(--azul-oscuro);
   }
 
-  /* El único botón destacado: Discord en azul oscuro. */
-  .footer-discord {
+  /* El idioma de la página: con su recuadro siempre, y más marcado. */
+  .footer-link[aria-current] {
+    background: color-mix(in oklab, var(--azul-oscuro) 14%, transparent);
+    color: var(--azul-oscuro);
+    font-weight: 700;
+  }
+
+  .footer-link[aria-current]:hover {
+    background: color-mix(in oklab, var(--azul-oscuro) 18%, transparent);
+  }
+
+  /* Íconos de los sistemas, del ancho de las banderas: así los nombres
+     quedan en la misma columna en las dos listas. */
+  .footer-icono {
+    width: 21px;
+    height: 18px;
+    flex: none;
+  }
+
+  .trazo path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .footer-bandera {
+    width: 21px;
+    height: 14px;
+    flex: none;
+    border-radius: 3px;
+    user-select: none;
+  }
+
+  /* Los dos botones, uno debajo del otro y del mismo ancho. */
+  .footer-botones {
+    display: grid;
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  .footer-boton {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
-    height: 58px;
-    padding: 0 30px 0 24px;
+    height: 54px;
+    padding: 0 28px 0 22px;
     border-radius: 999px;
-    background: var(--azul-oscuro);
-    color: var(--blanco);
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
@@ -178,48 +395,72 @@ const LINKS = [{ label: "Inicio", href: "#top", modal: undefined }, ...NAV];
       transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
-  .footer-discord svg {
+  .footer-boton svg {
     width: 24px;
     height: 24px;
     flex: none;
   }
 
-  /* Se aclara hacia el azul (hacia el blanco quedaría grisáceo). */
-  .footer-discord:hover {
+  /* El único botón destacado: "Iniciar proyecto" en azul oscuro. Se aclara
+     hacia el azul (hacia el blanco quedaría grisáceo). */
+  .footer-boton.is-project {
+    background: var(--azul-oscuro);
+    color: var(--blanco);
+  }
+
+  .footer-boton.is-project:hover {
     background: color-mix(in oklab, var(--azul-oscuro) 85%, var(--azul));
   }
 
+  /* "Agendar meet": el mismo botón, solo con el borde. */
+  .footer-boton.is-meet {
+    box-shadow: inset 0 0 0 2px var(--azul-oscuro);
+    color: var(--azul-oscuro);
+  }
+
+  .footer-boton.is-meet:hover {
+    background: color-mix(in oklab, var(--azul-oscuro) 10%, transparent);
+  }
+
   @media (hover: hover) {
-    .footer-discord:hover {
+    .footer-boton:hover {
       transform: scale(0.95);
     }
   }
 
-  .footer-discord:active {
+  .footer-boton:active {
     transform: scale(0.92);
     transition-duration: 0.08s;
   }
 
+  .footer-redes {
+    margin-top: 16px;
+  }
+
   /* El anillo de foco azul de la web no se vería sobre el azul: va oscuro. */
   .footer-link:focus-visible,
-  .footer-discord:focus-visible {
+  .footer-boton:focus-visible {
     outline: 2px solid var(--azul-oscuro);
     outline-offset: 3px;
   }
 
-  /* En celular el botón va debajo de los links, a todo el ancho. */
-  @media (max-width: 560px) {
-    .footer-discord {
-      width: 100%;
-    }
-  }
-
   .footer-legal {
-    margin: clamp(40px, 6vh, 64px) 0 0;
+    margin: clamp(48px, 7vh, 72px) 0 0;
     padding-top: 20px;
     border-top: 1px solid color-mix(in oklab, var(--azul-oscuro) 18%, transparent);
     color: color-mix(in oklab, var(--azul-oscuro) 65%, var(--azul));
     font-size: 0.85rem;
     text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .footer-boton {
+      transition: background-color 0.15s ease;
+    }
+
+    .footer-boton:hover,
+    .footer-boton:active {
+      transform: none;
+    }
   }
 </style>

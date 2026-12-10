@@ -1,0 +1,1336 @@
+---
+// "Qué hacemos": un video con dos notas escritas a mano y sus flechas: arriba
+// "Cómo te podemos ayudar.", con una flecha larga que da la vuelta por la
+// izquierda y entra al video, y al costado derecho "Antes de invertir un
+// peso, mira esto.". En pantallas angostas la segunda va debajo del video.
+// Ocupa toda la pantalla, con el título y el video al medio: con el video
+// centrado no se ve nada de la portada ni del Proceso. Empieza debajo de la
+// portada: al entrar a la página no se ve.
+// Entrada, al llegar con el scroll: primero el video, que entra desde la
+// derecha medio torcido y desenfocado y se acomoda al medio; después "Cómo te
+// podemos ayudar." se escribe de derecha a izquierda y, desde donde termina, se
+// dibuja su flecha hasta el video; al final la nota gris se escribe de arriba
+// hacia abajo y se dibuja su gancho. Todo desenfocado hasta que se asienta,
+// muy rápido al principio y frenando un poco al final. Por último, debajo
+// del video, el botón "Hablemos" (al formulario de contacto), que aparece
+// igual que el "Iniciar proyecto" de la portada. Sin JS o con "reducir
+// movimiento", todo quieto.
+// El video está quieto, en pausa justo cuando saludo con la mano, sin
+// controles y con un botón de play verde en el centro. No arranca solo. Al
+// tocarlo empieza desde el principio, con sonido y con una barra propia
+// abajo: pausa, avance (gris, con lo visto en lima), tiempo, sonido, volumen
+// y pantalla completa. Sin el menú de tres puntos del navegador. Cuando
+// termina, vuelve a quedar en pausa en el saludo.
+// - No se baja nada del video hasta tocar play. Cuando el video se acerca a
+//   la pantalla se adelanta la descarga de hls.js, así arranca enseguida.
+// - Sin JS queda el reproductor común del navegador, con sus controles
+//   (solo reproduce en Safari, que entiende el streaming por su cuenta).
+// - Las flechas no reciben clics: la caja de la larga tapa la esquina del
+//   video y si no, ahí no se podría tocar el video.
+//
+// El video está en Mux (plan gratis), que lo sirve como streaming (HLS) en
+// varias calidades: el reproductor va eligiendo la que permite la conexión
+// de cada persona, así no se traba.
+// - STREAM pide las calidades hasta 1080p (max_resolution): el plan gratis
+//   cubre la reproducción hasta 1080p, aunque Mux también tenga 1440p y 4K.
+// - Safari (iPhone, Mac) reproduce el streaming solo. Los demás navegadores
+//   usan hls.js.
+// - La portada (POSTER) es el cuadro del segundo 1,70 (el saludo), en
+//   1920×1080. Está en el sitio y no se pide a Mux: la miniatura de Mux sale
+//   lavada y muy comprimida, porque el video está grabado en HDR (iPhone).
+//   Se sacó del 1080p con ffmpeg y se pasó de HDR (HLG) a colores normales
+//   (sRGB), ajustada para que se vea igual que el video en el navegador:
+//     zscale=tin=arib-std-b67:min=bt2020nc:pin=bt2020:rin=tv:t=linear:npl=450,
+//     format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.6:desat=0,
+//     zscale=t=bt709:m=bt709:r=pc
+//   y WebP con calidad 92. Si se cambia el cuadro, cambiar también
+//   REST_TIME en el script.
+import { idiomaDe, type Textos } from "../lib/idioma";
+import { PROJECT_HREF, PROJECT_ICON_PATH, PROJECT_ICON_VIEWBOX } from "../lib/project";
+
+// Textos de cada idioma. Los de "barra" los usa el script (botones que
+// cambian según el momento): van en data-textos. El video es siempre en
+// castellano.
+const T: Textos<{
+  titulo: string;
+  lado: string;
+  boton: string;
+  video: string;
+  play: string;
+  controles: string;
+  avance: string;
+  volumen: string;
+  barra: Record<"ver" | "seguir" | "reproducir" | "pausar" | "de" | "sonido" | "silenciar" | "completa" | "salir", string>;
+}> = {
+  es: {
+    titulo: "Cómo te podemos ayudar.",
+    lado: "Antes de invertir un peso, mira esto.",
+    boton: "Hablemos",
+    video: "Video: qué hacemos",
+    play: "Ver el video con sonido desde el principio",
+    controles: "Controles del video",
+    avance: "Avance del video",
+    volumen: "Volumen",
+    barra: {
+      ver: "Ver el video",
+      seguir: "Seguir viendo el video",
+      reproducir: "Reproducir",
+      pausar: "Pausar",
+      de: "de",
+      sonido: "Activar el sonido",
+      silenciar: "Silenciar",
+      completa: "Pantalla completa",
+      salir: "Salir de pantalla completa",
+    },
+  },
+  en: {
+    titulo: "How we can help you.",
+    lado: "Before you spend a dime, watch this.",
+    boton: "Let's talk",
+    video: "Video: what we do",
+    play: "Watch the video with sound from the start",
+    controles: "Video controls",
+    avance: "Video progress",
+    volumen: "Volume",
+    barra: {
+      ver: "Watch the video",
+      seguir: "Keep watching the video",
+      reproducir: "Play",
+      pausar: "Pause",
+      de: "of",
+      sonido: "Unmute",
+      silenciar: "Mute",
+      completa: "Full screen",
+      salir: "Exit full screen",
+    },
+  },
+  pt: {
+    titulo: "Como podemos te ajudar.",
+    lado: "Antes de investir um centavo, veja isto.",
+    boton: "Vamos conversar",
+    video: "Vídeo: o que fazemos",
+    play: "Ver o vídeo com som desde o início",
+    controles: "Controles do vídeo",
+    avance: "Progresso do vídeo",
+    volumen: "Volume",
+    barra: {
+      ver: "Ver o vídeo",
+      seguir: "Continuar vendo o vídeo",
+      reproducir: "Reproduzir",
+      pausar: "Pausar",
+      de: "de",
+      sonido: "Ativar o som",
+      silenciar: "Silenciar",
+      completa: "Tela cheia",
+      salir: "Sair da tela cheia",
+    },
+  },
+};
+const t = T[idiomaDe(Astro.url)];
+
+const MUX_PLAYBACK_ID = "mLeoN1enm401QfvDDIJ6XUkcO8atQAa7V02X4wTvXr8kQ";
+const STREAM = `https://stream.mux.com/${MUX_PLAYBACK_ID}.m3u8?max_resolution=1080p`;
+const POSTER = "/video/portada.webp";
+
+// Flechas dibujadas a mano.
+// - Gancho: baja y se curva hacia la izquierda (<svg viewBox="0 0 100 70">).
+//   Debajo de la nota del costado señala el video.
+// - Caída: el mismo gancho girado: sale hacia la izquierda y se curva hacia
+//   abajo (<svg viewBox="6 18 62 60">). En pantallas angostas va a la
+//   izquierda de cada nota y señala el video: abajo desde "Cómo te podemos
+//   ayudar" y, dada vuelta, arriba desde la nota que queda debajo del video.
+// - Barrido: sale de "Cómo te podemos ayudar" hacia la izquierda, baja y
+//   entra al video por su costado izquierdo (<svg viewBox="0 0 290 170">).
+const HOOK_LINE = "M78 4C86 34 62 58 24 50";
+const HOOK_HEAD = "M39 43L24 50L35 62";
+const DROP_LINE = "M66 22C36 14 12 38 20 76";
+const DROP_HEAD = "M27 61L20 76L8 65";
+const SWEEP_LINE = "M273 17C190 10 90 5 40 45C5 75 30 125 75 150";
+const SWEEP_HEAD = "M66 132L75 150L55 152";
+
+// Triángulo de play con las puntas redondeadas, corrido un poco a la derecha
+// para que se vea centrado en el círculo. Para un <svg viewBox="0 0 24 24">.
+const PLAY_ICON =
+  "M8.5 5.9v12.2a1.2 1.2 0 0 0 1.84 1.01l9.6-6.1a1.2 1.2 0 0 0 0-2.02l-9.6-6.1A1.2 1.2 0 0 0 8.5 5.9Z";
+
+// Íconos de la barra (<svg viewBox="0 0 24 24">). Los de relleno van con
+// fill y los de línea (ondas, cruz, esquinas) con trazo.
+const PAUSE_ICON =
+  "M7 5.5A1.5 1.5 0 0 1 8.5 4h1A1.5 1.5 0 0 1 11 5.5v13A1.5 1.5 0 0 1 9.5 20h-1A1.5 1.5 0 0 1 7 18.5Zm6 0A1.5 1.5 0 0 1 14.5 4h1A1.5 1.5 0 0 1 17 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5Z";
+const SPEAKER_ICON =
+  "M3.5 9.6A1.6 1.6 0 0 1 5.1 8h2.6l4.4-3.5a1.1 1.1 0 0 1 1.8.86v13.28a1.1 1.1 0 0 1-1.8.86L7.7 16H5.1a1.6 1.6 0 0 1-1.6-1.6Z";
+const SOUND_WAVES = "M17 9.2a4 4 0 0 1 0 5.6M19.6 6.6a7.6 7.6 0 0 1 0 10.8";
+const MUTED_CROSS = "M16.8 9.6l4.8 4.8M21.6 9.6l-4.8 4.8";
+const FULLSCREEN_ENTER = "M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3";
+const FULLSCREEN_EXIT = "M9 4v3a2 2 0 0 1-2 2H4M20 9h-3a2 2 0 0 1-2-2V4M15 20v-3a2 2 0 0 1 2-2h3M4 15h3a2 2 0 0 1 2 2v3";
+---
+
+<section class="que-hago" id="que-hago" aria-labelledby="que-hago-title">
+  <div class="note note-top">
+    <svg class="note-arrow sweep" viewBox="0 0 290 170" aria-hidden="true" focusable="false">
+      <path class="arrow-line" d={SWEEP_LINE} pathLength="1"></path>
+      <path class="arrow-head" d={SWEEP_HEAD} pathLength="1"></path>
+    </svg>
+    <svg class="note-arrow drop" viewBox="6 18 62 60" aria-hidden="true" focusable="false">
+      <path class="arrow-line" d={DROP_LINE} pathLength="1"></path>
+      <path class="arrow-head" d={DROP_HEAD} pathLength="1"></path>
+    </svg>
+    <h2 class="note-text" id="que-hago-title"><span class="tinta">{t.titulo}</span></h2>
+  </div>
+
+  <div class="video-stage">
+    <div class="video" data-video data-textos={JSON.stringify(t.barra)}>
+      <video
+        class="video-media"
+        poster={POSTER}
+        preload="none"
+        controls
+        controlslist="nodownload noplaybackrate"
+        disablepictureinpicture
+        playsinline
+        aria-label={t.video}
+      >
+        <source src={STREAM} type="application/vnd.apple.mpegurl" />
+      </video>
+      <button class="video-play" type="button" aria-label={t.play} hidden>
+        <span class="video-play-circle">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d={PLAY_ICON}></path>
+          </svg>
+        </span>
+      </button>
+
+      <div class="video-bar" role="group" aria-label={t.controles} hidden>
+        <button class="bar-button bar-toggle" type="button" aria-label={t.barra.pausar}>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path class="fill" d={PAUSE_ICON}></path>
+          </svg>
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path class="fill" d={PLAY_ICON}></path>
+          </svg>
+        </button>
+        <span class="bar-time bar-current">0:00</span>
+        <input class="bar-range bar-seek" type="range" min="0" max="0" step="0.1" value="0" aria-label={t.avance} />
+        <span class="bar-time bar-total">0:00</span>
+        <button class="bar-button bar-mute" type="button" aria-label={t.barra.silenciar}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path class="fill" d={SPEAKER_ICON}></path>
+            <path class="line icon-sound" d={SOUND_WAVES}></path>
+            <path class="line icon-muted" d={MUTED_CROSS}></path>
+          </svg>
+        </button>
+        <input class="bar-range bar-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label={t.volumen} />
+        <button class="bar-button bar-fullscreen" type="button" aria-label={t.barra.completa}>
+          <svg class="icon-enter" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path class="line" d={FULLSCREEN_ENTER}></path>
+          </svg>
+          <svg class="icon-exit" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path class="line" d={FULLSCREEN_EXIT}></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="note note-side">
+      <p class="note-text"><span class="tinta">{t.lado}</span></p>
+      <svg class="note-arrow hook" viewBox="0 0 100 70" aria-hidden="true" focusable="false">
+        <path class="arrow-line" d={HOOK_LINE} pathLength="1"></path>
+        <path class="arrow-head" d={HOOK_HEAD} pathLength="1"></path>
+      </svg>
+      <svg class="note-arrow drop" viewBox="6 18 62 60" aria-hidden="true" focusable="false">
+        <path class="arrow-line" d={DROP_LINE} pathLength="1"></path>
+        <path class="arrow-head" d={DROP_HEAD} pathLength="1"></path>
+      </svg>
+    </div>
+  </div>
+
+  <a class="boton" href={PROJECT_HREF}>
+    <svg class="boton-icono" viewBox={PROJECT_ICON_VIEWBOX} aria-hidden="true" focusable="false">
+      <path fill="currentColor" d={PROJECT_ICON_PATH}></path>
+    </svg>
+    <span class="boton-texto">{t.boton}</span>
+  </a>
+</section>
+
+<script is:inline>
+  // Va en línea, justo después de la sección: la esconde antes de que se
+  // pinte (si no, entrando directo a #que-hago se vería un instante y
+  // después desaparecería para animarse). La entrada arranca cuando la
+  // mitad del video está en pantalla, o enseguida si ya quedó arriba
+  // (recargar más abajo). Con "reducir movimiento" o sin JS, todo quieto.
+  (() => {
+    const section = document.getElementById("que-hago");
+    const video = section && section.querySelector(".video");
+    if (!video || !("IntersectionObserver" in window)) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.intersectionRatio < 0.5 && entry.boundingClientRect.top > 0) return;
+        section.classList.add("is-in");
+        io.disconnect();
+      },
+      { threshold: [0, 0.5] },
+    );
+    section.classList.add("is-armed");
+    io.observe(video);
+  })();
+</script>
+
+<script>
+  const HLS_TYPE = "application/vnd.apple.mpegurl";
+  // Segundo del cuadro de la portada (el saludo): al terminar, el video
+  // vuelve a quedar en pausa ahí, igual que antes de tocar play.
+  const REST_TIME = 1.7;
+  // Tiempo sin mover el mouse (o sin tocar) hasta que se esconde la barra.
+  const IDLE_MS = 2500;
+
+  // En iPhone no hay pantalla completa para cualquier elemento: el video
+  // tiene la suya propia.
+  type AppleVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+
+  // 75 → "1:15"
+  const clock = (seconds: number) => {
+    const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  };
+
+  document.querySelectorAll<HTMLElement>("[data-video]").forEach((box) => {
+    const video = box.querySelector<AppleVideo>("video");
+    const play = box.querySelector<HTMLButtonElement>(".video-play");
+    const bar = box.querySelector<HTMLElement>(".video-bar");
+    const toggleButton = box.querySelector<HTMLButtonElement>(".bar-toggle");
+    const muteButton = box.querySelector<HTMLButtonElement>(".bar-mute");
+    const fullscreenButton = box.querySelector<HTMLButtonElement>(".bar-fullscreen");
+    const seek = box.querySelector<HTMLInputElement>(".bar-seek");
+    const volume = box.querySelector<HTMLInputElement>(".bar-volume");
+    const current = box.querySelector<HTMLElement>(".bar-current");
+    const total = box.querySelector<HTMLElement>(".bar-total");
+    const stream = video?.querySelector("source")?.src;
+    const textos = JSON.parse(box.dataset.textos ?? "{}") as Record<string, string>;
+    if (
+      !video ||
+      !play ||
+      !bar ||
+      !toggleButton ||
+      !muteButton ||
+      !fullscreenButton ||
+      !seek ||
+      !volume ||
+      !current ||
+      !total ||
+      !stream
+    )
+      return;
+
+    // true desde que la persona toca play hasta que el video termina.
+    let withSound = false;
+
+    // Safari (y cualquier navegador de iPhone) lo reproduce desde el
+    // <source>. En los demás, la primera vez que hace falta se baja hls.js y
+    // se le pasa el video: Chrome dice que entiende el streaming ("maybe")
+    // pero a veces no lo reproduce. Con hls.js arranca en 720p y sube a 1080p
+    // si la conexión da.
+    // Va la versión completa de hls.js, no la liviana ("hls.js/light"): Mux
+    // manda el sonido en una pista aparte de la imagen, y la liviana no carga
+    // pistas de audio aparte (el video se ve, pero mudo).
+    const native = navigator.vendor.startsWith("Apple") && video.canPlayType(HLS_TYPE) !== "";
+    let connecting: Promise<void> | undefined;
+    const connect = () =>
+      (connecting ??= import("hls.js").then(
+        ({ default: Hls }) => {
+          if (!Hls.isSupported()) return;
+          const hls = new Hls({
+            abrEwmaDefaultEstimate: 5_000_000,
+            testBandwidth: false,
+          });
+          hls.loadSource(stream);
+          hls.attachMedia(video);
+        },
+        // Si no se pudo bajar hls.js, se vuelve a intentar la próxima vez.
+        (error) => {
+          connecting = undefined;
+          throw error;
+        },
+      ));
+
+    // Arranca el video si sigue haciendo falta cuando terminó de conectarse.
+    // En Safari se llama a play() en el momento: si viene de tocar un botón,
+    // el navegador deja que suene.
+    const start = (stillWanted: () => boolean) => {
+      if (native) {
+        video.play().catch(() => {});
+        return;
+      }
+      connect()
+        .then(() => (stillWanted() ? video.play() : undefined))
+        .catch(() => {});
+    };
+
+    // Cuando el video se acerca a la pantalla se adelanta la descarga de
+    // hls.js (solo el programa, nada del video): al tocar play arranca sin
+    // esperarlo.
+    if (!native) {
+      const warmUp = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          warmUp.disconnect();
+          import("hls.js").catch(() => {});
+        },
+        { rootMargin: "50% 0px" },
+      );
+      warmUp.observe(box);
+    }
+
+    // Lo que se ve según el momento:
+    // - en reposo: el saludo y el botón verde ("ver el video");
+    // - viendo: la barra, que se esconde sola si no se mueve nada;
+    // - en pausa: la barra y el botón verde ("seguir viendo").
+    const render = () => {
+      const paused = video.paused;
+      box.classList.toggle("is-paused", paused);
+      bar.hidden = !withSound;
+      play.hidden = withSound && !paused;
+      play.setAttribute("aria-label", withSound ? textos.seguir : textos.ver);
+      toggleButton.setAttribute("aria-label", paused ? textos.reproducir : textos.pausar);
+    };
+
+    // Reposo: quieto, sin los controles del navegador y con el botón encima.
+    const rest = () => {
+      withSound = false;
+      video.controls = false;
+      render();
+    };
+
+    const togglePlay = () => {
+      if (video.paused) start(() => withSound);
+      else video.pause();
+    };
+
+    // Botón verde: en reposo arranca desde el principio, con sonido; en
+    // pausa, sigue desde donde quedó.
+    play.addEventListener("click", () => {
+      if (withSound) {
+        start(() => withSound);
+        return;
+      }
+      withSound = true;
+      video.muted = false;
+      if (video.volume === 0) video.volume = 1;
+      video.currentTime = 0;
+      start(() => withSound);
+      render();
+      // El botón desaparece: el foco pasa a la pausa de la barra.
+      toggleButton.focus({ preventScroll: true });
+    });
+
+    // Al terminar, vuelve a quedar en pausa en el saludo.
+    video.addEventListener("ended", () => {
+      video.currentTime = REST_TIME;
+      rest();
+    });
+
+    // --- Barra ---
+
+    // Se esconde a los IDLE_MS de no mover nada mientras se reproduce, salvo
+    // con el mouse encima o con el foco del teclado adentro.
+    let idleTimer = 0;
+    let lastPointer = "mouse";
+    let usingKeyboard = false;
+    const hideLater = () => {
+      clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        const hovered = lastPointer === "mouse" && bar.matches(":hover");
+        const keyboardInside = usingKeyboard && bar.contains(document.activeElement);
+        if (hovered || keyboardInside) hideLater();
+        else box.classList.add("is-idle");
+      }, IDLE_MS);
+    };
+    const wake = () => {
+      box.classList.remove("is-idle");
+      clearTimeout(idleTimer);
+      if (withSound && !video.paused) hideLater();
+    };
+
+    // Tocar el video (sin la barra a la vista en celulares, primero la
+    // muestra) lo pausa o lo sigue; doble clic, pantalla completa.
+    let wasIdle = false;
+    box.addEventListener("pointerdown", (event) => {
+      lastPointer = event.pointerType;
+      usingKeyboard = false;
+      wasIdle = box.classList.contains("is-idle");
+      wake();
+    });
+    box.addEventListener("pointermove", (event) => {
+      if (event.pointerType === "mouse") wake();
+    });
+    box.addEventListener("keydown", () => {
+      usingKeyboard = true;
+      wake();
+    });
+    video.addEventListener("click", () => {
+      if (!withSound || (lastPointer !== "mouse" && wasIdle)) return;
+      togglePlay();
+    });
+    video.addEventListener("dblclick", () => {
+      if (withSound) fullscreenButton.click();
+    });
+
+    toggleButton.addEventListener("click", togglePlay);
+    video.addEventListener("play", () => {
+      render();
+      wake();
+    });
+    video.addEventListener("pause", () => {
+      render();
+      wake();
+    });
+
+    // Avance: gris, con lo visto en lima y lo ya cargado en un gris más
+    // claro. Mientras se arrastra no lo mueve el video.
+    let dragging = false;
+    const showTime = () => {
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      if (!dragging) seek.value = String(video.currentTime);
+      const at = seek.valueAsNumber;
+      seek.style.setProperty("--fill", `${duration ? (at / duration) * 100 : 0}%`);
+      current.textContent = clock(at);
+      seek.setAttribute("aria-valuetext", `${clock(at)} ${textos.de} ${clock(duration)}`);
+    };
+    const showBuffered = () => {
+      const duration = video.duration;
+      let loaded = 0;
+      for (let i = 0; i < video.buffered.length; i++) {
+        if (video.buffered.start(i) <= video.currentTime + 0.5) loaded = Math.max(loaded, video.buffered.end(i));
+      }
+      seek.style.setProperty("--loaded", `${duration ? (loaded / duration) * 100 : 0}%`);
+    };
+    video.addEventListener("durationchange", () => {
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      seek.max = String(duration);
+      total.textContent = clock(duration);
+      showTime();
+    });
+    video.addEventListener("timeupdate", showTime);
+    video.addEventListener("progress", showBuffered);
+    video.addEventListener("seeked", showBuffered);
+    seek.addEventListener("pointerdown", () => {
+      dragging = true;
+    });
+    addEventListener("pointerup", () => {
+      dragging = false;
+    });
+    seek.addEventListener("input", () => {
+      video.currentTime = seek.valueAsNumber;
+      showTime();
+    });
+
+    // Sonido y volumen. El botón silencia o vuelve a activar el sonido (si el
+    // volumen estaba en 0, lo sube a todo). En celulares el volumen se maneja
+    // con los botones del teléfono: queda solo el botón.
+    const showVolume = () => {
+      const level = video.muted ? 0 : video.volume;
+      volume.value = String(level);
+      volume.style.setProperty("--fill", `${level * 100}%`);
+      box.classList.toggle("is-muted", level === 0);
+      muteButton.setAttribute("aria-label", level === 0 ? textos.sonido : textos.silenciar);
+    };
+    muteButton.addEventListener("click", () => {
+      if (video.muted || video.volume === 0) {
+        video.muted = false;
+        if (video.volume === 0) video.volume = 1;
+      } else {
+        video.muted = true;
+      }
+    });
+    volume.addEventListener("input", () => {
+      video.volume = volume.valueAsNumber;
+      video.muted = volume.valueAsNumber === 0;
+    });
+    video.addEventListener("volumechange", showVolume);
+
+    // Pantalla completa de todo el recuadro (así sigue la barra). En iPhone,
+    // la del propio video.
+    const boxFullscreen = typeof box.requestFullscreen === "function";
+    fullscreenButton.hidden = !boxFullscreen && !video.webkitEnterFullscreen;
+    fullscreenButton.addEventListener("click", () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (boxFullscreen) box.requestFullscreen().catch(() => {});
+      else video.webkitEnterFullscreen?.();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      const on = document.fullscreenElement === box;
+      box.classList.toggle("is-fullscreen", on);
+      fullscreenButton.setAttribute("aria-label", on ? textos.salir : textos.completa);
+    });
+
+    showVolume();
+    rest();
+  });
+</script>
+
+<style>
+  /* Ocupa toda la pantalla y lleva el título y el video al medio: con el
+     video centrado no se ve nada de la portada ni del Proceso. El conjunto
+     se achica si no entra a lo alto dejando libre lo que ocupa la barra fija
+     de arriba (--barra, con aire), arriba y abajo, así el título no queda
+     tapado; si igual no entra (un celular acostado), ese espacio queda de
+     piso con el padding y la sección crece. Arriba, afuera, el espacio entre
+     secciones desde los logos de la portada (que ya deja 48px abajo). Abajo
+     no hay más espacio que el que queda libre adentro: el margen negativo
+     anula el de arriba del Proceso (--space-section), así "Cómo trabajamos"
+     arranca justo donde termina la pantalla, lo más cerca posible sin que se
+     vea con el video centrado. Al llegar desde el menú (#que-hago) la
+     sección queda justo en la pantalla, con el video al medio. Sin scroll
+     horizontal aunque una nota inclinada roce el borde. */
+  .que-hago {
+    --barra: calc(max(16px, 2.5vw) + 52px + 20px);
+    --nota: clamp(1.2rem, 1rem + 1vw, 1.6rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100vh;
+    margin-top: calc(var(--space-section) - 48px);
+    margin-bottom: calc(var(--space-section) * -1);
+    padding: var(--barra) max(16px, 5vw);
+    overflow-x: clip;
+  }
+
+  /* Pantallas angostas: el ancho de siempre (hasta 1100px menos los
+     márgenes), "Cómo te podemos ayudar." arriba del video y la nota del
+     costado debajo. A lo alto, las dos notas ocupan unas 6,5 veces su letra
+     y el botón 90px (58px más 32px de aire): el video no pasa de lo que
+     queda (sin bajar de 280px, para pantallas muy bajas como un celular
+     acostado). */
+  .video-stage {
+    width: 100%;
+    max-width: min(
+      1100px - 2 * max(16px, 5vw),
+      max(280px, (100svh - 2 * var(--barra) - 6.5 * var(--nota) - 90px) * 16 / 9)
+    );
+    margin-inline: auto;
+  }
+
+  /* Notas escritas a mano: cada flecha va del color de su texto. La letra
+     se define en la nota: las flechas se miden con ella (em).
+     El lima queda solo para el botón de play, que es la acción; así el ojo
+     va primero ahí. "Cómo te podemos ayudar." es el título de la sección y va
+     en azul, como "Proceso" y la portada; la nota del costado, en gris, para
+     que acompañe sin competir. */
+  .note {
+    font-family: var(--f-fun);
+    font-size: var(--nota);
+  }
+
+  .note-text {
+    margin: 0;
+    font: inherit;
+    line-height: 1.1;
+  }
+
+  /* Sin clics: la caja de la flecha larga tapa la esquina del video. */
+  .note-arrow {
+    display: block;
+    flex: none;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .note-arrow path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .note-arrow.sweep path {
+    stroke-width: 3;
+  }
+
+  /* Pantallas angostas: cada nota con la caída a su izquierda, que sale de
+     la mitad del primer renglón y señala el video. Con 1.7em de ancho tiene
+     el mismo tamaño que tenía el gancho. */
+  .note-top,
+  .note-side {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.3em;
+  }
+
+  .drop {
+    width: 1.7em;
+  }
+
+  /* Arriba del video, centrada. La caída arranca a la mitad del renglón
+     (0.44em más abajo que el texto) y su punta queda a 0.5em del video. */
+  .note-top {
+    justify-content: center;
+    margin-bottom: 0.5em;
+    color: var(--azul);
+  }
+
+  .note-top .drop {
+    margin-top: 0.44em;
+  }
+
+  /* Debajo del video, a la derecha. La caída, dada vuelta, sube hasta el
+     video: sobresale 0.98em por arriba de la nota, y la nota se separa del
+     video eso más el mismo espacio que la de arriba. */
+  .note-side {
+    width: fit-content;
+    margin: 1.45em clamp(4px, 2%, 24px) 0 auto;
+    color: var(--muted);
+  }
+
+  .note-side .note-text {
+    max-width: 12em;
+    rotate: 3deg;
+  }
+
+  .note-side .drop {
+    order: -1;
+    margin-top: -0.98em;
+    scale: 1 -1;
+  }
+
+  .note-side .hook,
+  .note-arrow.sweep {
+    display: none;
+  }
+
+  /* Botón al formulario de contacto, centrado debajo de todo: el mismo que
+     "Iniciar proyecto" de la portada (.btn-join en src/pages/index.astro),
+     con otro texto. Si se cambia uno, cambiar el otro. */
+  .boton {
+    --btn-h: 58px;
+    display: inline-flex;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 240px;
+    height: var(--btn-h);
+    margin-top: 32px;
+    padding: 0 48px;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-size: 1.2rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .boton:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  /* Con el mouse encima se compacta un poco, como a punto de pulsarse
+     (solo con mouse, para que no quede achicado al tocar). */
+  @media (hover: hover) {
+    .boton:hover {
+      transform: scale(0.95);
+    }
+  }
+
+  .boton:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .boton:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .boton-icono {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+
+  /* Pantallas anchas: el video más angosto, "Cómo te podemos ayudar." arriba
+     con la flecha larga que entra al video por su costado izquierdo, y la
+     nota del costado a su derecha. Todo se mide con --u, así el conjunto se
+     agranda o se achica entero, sin desarmarse: 1 % del ancho, pero sin
+     pasarse de lo que entra a lo alto (título, video y el aire del botón
+     miden 42,2 --u, más los 58px del botón, y dejan libre --barra arriba y
+     abajo) ni de 24px. */
+  @media (min-width: 1080px) {
+    .que-hago {
+      --u: min(1vw, (100svh - 2 * var(--barra) - 58px) / 42.2, 24px);
+    }
+
+    .video-stage,
+    .note-top {
+      width: calc(var(--u) * 58);
+    }
+
+    .video-stage {
+      position: relative;
+      max-width: none;
+    }
+
+    .note .drop {
+      display: none;
+    }
+
+    /* Del ancho del video y alineada con él. El texto arranca 17,2 --u
+       adentro; la flecha larga sale justo antes (a 16,4 --u), a la altura
+       del medio del renglón. */
+    .note-top {
+      position: relative;
+      justify-content: flex-start;
+      margin: 0 auto calc(var(--u) * 4.5);
+      padding-left: calc(var(--u) * 17.2);
+      font-size: calc(var(--u) * 1.9);
+    }
+
+    /* Va hacia la izquierda, baja por fuera del video y entra por su
+       costado izquierdo, unos 7 --u más abajo que su borde de arriba. */
+    .note-arrow.sweep {
+      display: block;
+      position: absolute;
+      top: calc(var(--u) * -0.6);
+      left: calc(var(--u) * -10);
+      width: calc(var(--u) * 28);
+    }
+
+    /* A la derecha del video, con el gancho debajo apuntándole. */
+    .note-side {
+      display: block;
+      position: absolute;
+      top: calc(var(--u) * 10);
+      left: calc(100% + var(--u) * 2);
+      width: calc(var(--u) * 17);
+      margin: 0;
+      font-size: calc(var(--u) * 1.45);
+    }
+
+    .note-side .note-text {
+      max-width: none;
+      text-wrap: balance;
+    }
+
+    .note-side .hook {
+      display: block;
+      width: calc(var(--u) * 6.5);
+      margin: calc(var(--u) * 0.8) 0 0 calc(var(--u) * 1);
+    }
+
+    .boton {
+      margin-top: calc(var(--u) * 3);
+    }
+  }
+
+  /* Caja 16:9 con las esquinas redondeadas. La barra se acomoda a su ancho
+     (container). Sin mover nada mientras se reproduce, se esconde también
+     el cursor. */
+  .video {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: clamp(20px, 3vw, 32px);
+    overflow: hidden;
+    background: var(--surface);
+    container-type: inline-size;
+  }
+
+  .video.is-idle {
+    cursor: none;
+  }
+
+  .video-media {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Pantalla completa: sin esquinas redondeadas y el video entero, con
+     franjas negras si la pantalla no es 16:9. */
+  .video:fullscreen {
+    border-radius: 0;
+    background: #000;
+  }
+
+  .video:fullscreen .video-media {
+    object-fit: contain;
+  }
+
+  /* El botón tapa todo el video (tocar en cualquier lado lo reproduce); lo
+     que se ve es el círculo lima del centro. */
+  .video-play {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .video-play[hidden] {
+    display: none;
+  }
+
+  .video-play-circle {
+    display: grid;
+    place-items: center;
+    width: clamp(64px, 48px + 5vw, 104px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .video-play-circle svg {
+    width: 46%;
+    height: 46%;
+  }
+
+  .video-play:hover .video-play-circle {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  /* Como los otros botones: se compacta con el mouse encima y al tocarlo. */
+  @media (hover: hover) {
+    .video-play:hover .video-play-circle {
+      transform: scale(0.95);
+    }
+  }
+
+  .video-play:active .video-play-circle {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .video-play:focus-visible {
+    outline: none;
+  }
+
+  .video-play:focus-visible .video-play-circle {
+    outline: 2px solid var(--azul);
+    outline-offset: 4px;
+  }
+
+  /* Barra de controles: abajo del video, sobre un degradé oscuro para que
+     se lea encima de cualquier imagen. Íconos y tiempo en blanco; el avance
+     y el volumen, grises con la parte llena en lima. */
+  .video-bar {
+    position: absolute;
+    z-index: 2;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 40px clamp(8px, 2cqi, 18px) clamp(6px, 1.6cqi, 14px);
+    background: linear-gradient(to top, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0.3) 55%, transparent);
+    color: var(--blanco);
+    font: 600 0.8125rem/1 var(--f-text);
+    font-variant-numeric: tabular-nums;
+    transition: opacity 0.25s ease;
+  }
+
+  .video-bar[hidden],
+  .video-bar [hidden] {
+    display: none;
+  }
+
+  .video.is-idle .video-bar {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .bar-button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .bar-button svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .bar-button .fill {
+    fill: currentColor;
+  }
+
+  .bar-button .line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (hover: hover) {
+    .bar-button:hover {
+      color: var(--lima);
+      background: rgb(247 246 241 / 0.1);
+    }
+  }
+
+  .bar-button:active {
+    transform: scale(0.9);
+    transition-duration: 0.08s;
+  }
+
+  .bar-button:focus-visible {
+    outline: 2px solid var(--lima);
+    outline-offset: -2px;
+  }
+
+  /* Cada botón muestra un ícono según el estado. */
+  .video:not(.is-paused) .icon-play,
+  .video.is-paused .icon-pause,
+  .video.is-muted .icon-sound,
+  .video:not(.is-muted) .icon-muted,
+  .video.is-fullscreen .icon-enter,
+  .video:not(.is-fullscreen) .icon-exit {
+    display: none;
+  }
+
+  .bar-time {
+    flex: none;
+    padding-inline: 6px;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  }
+
+  /* Barras de avance y volumen. --fill es lo lleno (lima) y --loaded, en
+     el avance, lo ya cargado (gris más claro). */
+  .bar-range {
+    --fill: 0%;
+    --loaded: 0%;
+    --track: linear-gradient(
+      to right,
+      var(--lima) var(--fill),
+      rgb(247 246 241 / 0.5) var(--fill) var(--loaded),
+      rgb(247 246 241 / 0.25) var(--loaded)
+    );
+    height: 28px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    appearance: none;
+  }
+
+  .bar-seek {
+    flex: 1;
+    min-width: 48px;
+    margin-inline: 4px;
+  }
+
+  .bar-volume {
+    flex: none;
+    width: 72px;
+    margin-inline: 2px 6px;
+  }
+
+  .bar-range::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--track);
+  }
+
+  .bar-range::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--track);
+  }
+
+  .bar-range::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--lima);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+    transition: scale 0.15s ease;
+    appearance: none;
+  }
+
+  .bar-range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--lima);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+    transition: scale 0.15s ease;
+  }
+
+  .bar-range:hover::-webkit-slider-thumb,
+  .bar-range:active::-webkit-slider-thumb {
+    scale: 1.25;
+  }
+
+  .bar-range:hover::-moz-range-thumb,
+  .bar-range:active::-moz-range-thumb {
+    scale: 1.25;
+  }
+
+  .bar-range:focus-visible {
+    outline: none;
+  }
+
+  .bar-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px rgb(221 243 138 / 0.45);
+  }
+
+  .bar-range:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 4px rgb(221 243 138 / 0.45);
+  }
+
+  /* En celulares: botones más grandes para el dedo y sin barra de volumen
+     (se usan los botones del teléfono). */
+  @media (pointer: coarse) {
+    .bar-button {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  @media (hover: none) {
+    .bar-volume {
+      display: none;
+    }
+  }
+
+  /* Video angosto: sin la duración total, para que entre el avance. */
+  @container (max-width: 440px) {
+    .bar-total {
+      display: none;
+    }
+  }
+
+  /* Entrada. Todo con la misma curva (--ease-caro): casi todo el recorrido
+     pasa en el primer cuarto del tiempo y el resto lo usa para frenar, por
+     eso se siente rápida pero no brusca. Y todo desenfocado hasta que se
+     asienta. Hasta que el script marca la sección (.is-in) el video, las
+     notas y las flechas quedan invisibles; después, uno detrás del otro:
+     1. El video entra desde la derecha, torcido y un poco más chico, y se
+        endereza al llegar al medio.
+     2. "Cómo te podemos ayudar." se escribe de derecha a izquierda y, desde
+        donde termina (al lado de "Cómo"), se dibuja su flecha hasta el
+        video; al final, la punta.
+     3. La nota gris se escribe de arriba hacia abajo y su flecha se dibuja
+        desde arriba, bajando y doblando hacia el video.
+     4. El botón, como el de la portada: un círculo lima que salta en el
+        medio y se estira hacia los dos lados, y el sobre y el texto salen
+        del centro desenfocados mientras se estira (--t-boton: cuándo).
+     Cada nota tiene sus tiempos: --t-texto (cuándo se empieza a escribir),
+     --t-linea y --dur-linea (cuándo arranca la flecha y cuánto tarda) y
+     --t-punta (cuándo se dibuja la punta). */
+  @media (prefers-reduced-motion: no-preference) {
+    .que-hago {
+      --ease-caro: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .note-top {
+      --t-texto: 0.45s;
+      --t-linea: 0.75s;
+      --dur-linea: 0.9s;
+      --t-punta: 1.05s;
+    }
+
+    .note-side {
+      --t-texto: 1.3s;
+      --t-linea: 1.6s;
+      --dur-linea: 0.7s;
+      --t-punta: 1.85s;
+    }
+
+    .boton {
+      --t-boton: 1.9s;
+    }
+
+    .is-armed:not(.is-in) :is(.video, .tinta, .note-arrow, .boton) {
+      opacity: 0;
+    }
+
+    .is-in .video {
+      animation: video-entra 1.1s var(--ease-caro) backwards;
+    }
+
+    /* El texto con 0.5em de aire alrededor (y el mismo margen en negativo,
+       así no se mueve nada): la máscara que lo va descubriendo corta en el
+       borde de esta caja, y así no corta el desenfoque ni los acentos. */
+    .tinta {
+      display: block;
+      padding: 0.5em;
+      margin: -0.5em;
+      mask-repeat: no-repeat;
+    }
+
+    .note-top .tinta {
+      mask-size: 240% 100%;
+    }
+
+    .note-side .tinta {
+      mask-size: 100% 240%;
+    }
+
+    .is-in .note-top .tinta {
+      animation: escribe-a-la-izquierda 1.1s var(--ease-caro) var(--t-texto) backwards;
+    }
+
+    .is-in .note-side .tinta {
+      animation: escribe-hacia-abajo 1s var(--ease-caro) var(--t-texto) backwards;
+    }
+
+    /* Las flechas tienen pathLength="1": se dibujan corriendo el trazo de
+       1 a 0, desde donde empieza cada una, al lado de su texto. */
+    .is-in .note-arrow path {
+      stroke-dasharray: 1.01 2;
+    }
+
+    .is-in .note-arrow {
+      animation: desenfoque var(--dur-linea) var(--ease-caro) var(--t-linea) backwards;
+    }
+
+    .is-in .note-arrow .arrow-line {
+      animation: trazo var(--dur-linea) var(--ease-caro) var(--t-linea) backwards;
+    }
+
+    .is-in .note-arrow .arrow-head {
+      animation: trazo 0.5s var(--ease-caro) var(--t-punta) backwards;
+    }
+
+    .is-in .boton {
+      animation:
+        boton-salta 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) var(--t-boton) backwards,
+        boton-se-estira 0.7s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--t-boton) + 0.3s) backwards;
+    }
+
+    .is-in .boton-icono {
+      animation: boton-icono-sale 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--t-boton) + 0.32s)
+        backwards;
+    }
+
+    .is-in .boton-texto {
+      animation: boton-texto-sale 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--t-boton) + 0.36s)
+        backwards;
+    }
+  }
+
+  @keyframes video-entra {
+    from {
+      opacity: 0;
+      filter: blur(24px);
+      transform: translate(55%, 8%) rotate(12deg) scale(0.85);
+    }
+  }
+
+  /* Escribir: una máscara transparente de un lado y opaca del otro, con el
+     borde difuminado (0,4 del ancho o del alto de la caja). Mide 2,4 veces
+     la caja: arranca con la caja entera en lo transparente y termina con la
+     caja entera en lo opaco, así el borde la cruza de punta a punta. Va en
+     las dos puntas de la animación para que al terminar no quede puesta. */
+  @keyframes escribe-a-la-izquierda {
+    from {
+      mask-image: linear-gradient(to right, transparent 41.67%, #000 58.33%);
+      mask-position: 0 0;
+      filter: blur(6px);
+    }
+    to {
+      mask-image: linear-gradient(to right, transparent 41.67%, #000 58.33%);
+      mask-position: 100% 0;
+    }
+  }
+
+  @keyframes escribe-hacia-abajo {
+    from {
+      mask-image: linear-gradient(to top, transparent 41.67%, #000 58.33%);
+      mask-position: 0 100%;
+      filter: blur(6px);
+    }
+    to {
+      mask-image: linear-gradient(to top, transparent 41.67%, #000 58.33%);
+      mask-position: 0 0;
+    }
+  }
+
+  /* De 1.05 (un poco más, para que no asome el punto redondo del
+     principio) a 0. */
+  @keyframes trazo {
+    from {
+      stroke-dashoffset: 1.05;
+    }
+  }
+
+  @keyframes desenfoque {
+    from {
+      filter: blur(4px);
+    }
+  }
+
+  /* Los mismos movimientos del botón de la portada, con nombres propios
+     (los nombres de @keyframes valen para toda la página). */
+  @keyframes boton-salta {
+    from {
+      transform: scale(0);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes boton-se-estira {
+    from {
+      clip-path: inset(0 calc(50% - var(--btn-h) / 2) round 999px);
+    }
+    to {
+      clip-path: inset(0 0 round 999px);
+    }
+  }
+
+  @keyframes boton-icono-sale {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateX(28px);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+      transform: none;
+    }
+  }
+
+  @keyframes boton-texto-sale {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateX(-28px);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+      transform: none;
+    }
+  }
+</style>

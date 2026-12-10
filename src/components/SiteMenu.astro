@@ -1,45 +1,207 @@
 ---
-// Menú de navegación: botón redondo arriba al centro con una flecha. Con
-// el mouse encima (o al tocarlo) la flecha gira hacia abajo y caen los links.
-// Al bajar más allá del botón "Únete" de la portada, sale de la flecha otro
-// "Únete" igual y los dos quedan centrados juntos.
-// Íconos: Material Symbols de Google (Rounded, grosor 700).
-import { NAV } from "../data/nav";
-import { DISCORD_ICON_PATH, DISCORD_URL } from "../lib/discord";
+// Menú de navegación: pastilla arriba al centro con una flecha a la
+// izquierda y el texto "Menú". Con el mouse encima (o al tocarla) la flecha
+// gira hacia abajo y caen los links.
+// Cuando el botón "Iniciar proyecto" de la portada ya quedó atrás (salió de la
+// pantalla al bajar), sale de la flecha otro igual y los dos quedan centrados
+// juntos.
+// Los links bajan a las secciones de la portada (los mismos del pie de
+// página).
+// Después de los links, "Iniciar proyecto" (en azul: es lo que más tiene que
+// destacar) y "Agendar meet" (con el logo de Meet, en lima como los links).
+// Abajo de todo, dos pastillas oscuras que abren una lista con el mouse
+// encima (o al tocarlas): a la derecha de la pastilla, o debajo en celular.
+// - Sistemas: nuestros sistemas propios, Monitor y Guardia.
+// - El idioma de la página: los idiomas, cada uno con su bandera. Al elegir
+//   uno se pasa a esa versión de la web, en la misma sección que se estaba
+//   viendo, y la elección queda guardada (ver src/lib/idioma.ts).
+// Íconos: Material Symbols de Google (Rounded, grosor 700); los de trazo, de
+// Lucide (licencia ISC).
+import { FAQ, NAV } from "../data/nav";
+import { CAPAS, SISTEMAS, SISTEMAS_LABEL } from "../data/sistemas";
+import { BANDERA, GLOBO, IDIOMAS, INICIO, LANG, NOMBRES, aPortada, idiomaDe, type Textos } from "../lib/idioma";
+import { MEET_HREF, MEET_LABEL, MEET_LOGO, MEET_VIEWBOX } from "../lib/meet";
+import { PROJECT_HREF, PROJECT_ICON_PATH, PROJECT_ICON_VIEWBOX, PROJECT_LABEL } from "../lib/project";
+
+interface Props {
+  /** Esta página en cada idioma (ver layouts/Base.astro). */
+  alternos?: Textos;
+}
+
+const { alternos = INICIO } = Astro.props;
+const idioma = idiomaDe(Astro.url);
+// Fuera de la portada, los links a sus secciones llevan a la portada.
+const proyecto = aPortada(Astro.url, PROJECT_HREF);
+const T: Textos<{ nav: string; menu: string; abrir: string; cerrar: string; idioma: string }> = {
+  es: { nav: "Navegación", menu: "Menú", abrir: "Abrir menú", cerrar: "Cerrar menú", idioma: "Idioma" },
+  en: { nav: "Navigation", menu: "Menu", abrir: "Open menu", cerrar: "Close menu", idioma: "Language" },
+  pt: { nav: "Navegação", menu: "Menu", abrir: "Abrir menu", cerrar: "Fechar menu", idioma: "Idioma" },
+};
+const t = T[idioma];
+
+// FAQ’s (ver src/data/nav.ts). Ícono: el "help" de Material Symbols (grosor
+// 400) con un trazo alrededor (FAQ_TRAZO), que lo engrosa hasta el grosor 700
+// de los otros.
+const FAQ_TRAZO = 46;
+const PREGUNTA =
+  "M478-240q21 0 35.5-14.5T528-290q0-21-14.5-35.5T478-340q-21 0-35.5 14.5T428-290q0 21 14.5 35.5T478-240Z" +
+  "m2 160q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" +
+  "m0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Z" +
+  "m4-491q25 0 43.5 16t18.5 40q0 22-13.5 39T502-525q-23 20-40.5 44T444-427q0 14 10.5 23.5T479-394q15 0 25.5-10t13.5-25q4-21 18-37.5t30-31.5q23-22 39.5-48t16.5-58q0-51-41.5-83.5T484-720q-38 0-72.5 16T359-655q-7 12-4.5 25.5T368-609q14 8 29 5t25-17q11-15 27.5-23t34.5-8Z";
+
+// La flecha que abre las listas (ícono de trazo, <svg viewBox="0 0 24 24">).
+// Meet, los sistemas y el mundo del idioma son los mismos del pie de página
+// (src/lib/meet.ts, src/data/sistemas.ts y src/lib/idioma.ts).
+const ABAJO = "m7 10 5 5 5-5";
 
 const ARROW_UP =
   "M480-496 340-356q-18 18-44 18t-44-18q-18-18-18-44t18-44l183-183q19-19 45-19t45 19l183 183q18 18 18 44t-18 44q-18 18-44 18t-44-18L480-496Z";
 ---
 
 <div class="top-bar">
-  <nav class="site-menu" aria-label="Navegación">
-    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-list" aria-label="Abrir menú">
+  <nav class="site-menu" aria-label={t.nav}>
+    <button
+      class="menu-toggle"
+      type="button"
+      aria-expanded="false"
+      aria-controls="menu-list"
+      aria-label={t.abrir}
+      data-abrir={t.abrir}
+      data-cerrar={t.cerrar}
+    >
       <svg class="menu-arrow" viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
         <path fill="currentColor" d={ARROW_UP}></path>
       </svg>
+      <span class="menu-label">{t.menu}</span>
     </button>
 
     <ul class="menu-list" id="menu-list">
       {
         NAV.map((link, i) => (
           <li style={`--i:${i}`}>
-            <a class="menu-link" href={link.href} data-open-modal={link.modal}>
+            <a class="menu-link" href={aPortada(Astro.url, link.href)}>
               <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
                 <path fill="currentColor" d={link.icon} />
               </svg>
-              {link.label}
+              {link.label[idioma]}
             </a>
           </li>
         ))
       }
-      <!-- Última opción: Discord, en azul para que destaque sobre el resto. -->
       <li style={`--i:${NAV.length}`}>
-        <a class="menu-link is-discord" href={DISCORD_URL} data-open-modal="join-modal">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path fill="currentColor" d={DISCORD_ICON_PATH}></path>
+        <a class="menu-link" href={aPortada(Astro.url, FAQ.href)}>
+          <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+            <path
+              fill="currentColor"
+              stroke="currentColor"
+              stroke-width={FAQ_TRAZO}
+              stroke-linejoin="round"
+              d={PREGUNTA}
+            ></path>
           </svg>
-          Únete al Discord
+          {FAQ.label}
         </a>
+      </li>
+      <!-- "Iniciar proyecto", en azul para que destaque sobre el resto. -->
+      <li style={`--i:${NAV.length + 1}`}>
+        <a class="menu-link is-project" href={proyecto}>
+          <svg viewBox={PROJECT_ICON_VIEWBOX} aria-hidden="true" focusable="false">
+            <path fill="currentColor" d={PROJECT_ICON_PATH}></path>
+          </svg>
+          {PROJECT_LABEL[idioma]}
+        </a>
+      </li>
+      <!-- "Agendar meet": en lima como los links, así el azul queda solo para
+           "Iniciar proyecto". -->
+      <li style={`--i:${NAV.length + 2}`}>
+        <a class="menu-link" href={MEET_HREF[idioma]}>
+          <svg viewBox={MEET_VIEWBOX} aria-hidden="true" focusable="false">
+            <path fill="currentColor" fill-rule="evenodd" d={MEET_LOGO}></path>
+          </svg>
+          {MEET_LABEL[idioma]}
+        </a>
+      </li>
+      <!-- Sistemas e idioma: oscuros, porque no llevan a una parte de la
+           página. Cada uno abre su lista. -->
+      <li class="desplegable sistemas" style={`--i:${NAV.length + 3}`}>
+        <button class="menu-link is-desplegable" type="button" aria-expanded="false" aria-controls="menu-sistemas">
+          <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            {CAPAS.map((d) => <path d={d} />)}
+          </svg>
+          {SISTEMAS_LABEL[idioma]}
+          <svg class="trazo desplegable-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d={ABAJO}></path>
+          </svg>
+        </button>
+        <div class="desplegable-panel" id="menu-sistemas">
+          <div class="desplegable-caja">
+            <ul class="desplegable-lista" aria-label={SISTEMAS_LABEL[idioma]}>
+              {
+                SISTEMAS.map((sistema, j) => (
+                  <li style={`--j:${j}`}>
+                    <a class="desplegable-opcion" href={sistema.href || undefined}>
+                      <svg class="trazo desplegable-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        {sistema.icono.map((d) => (
+                          <path d={d} />
+                        ))}
+                      </svg>
+                      <span class="desplegable-nombre">{sistema.nombre}</span>
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+        </div>
+      </li>
+      <!-- El idioma cambia la web entera. -->
+      <li class="desplegable idioma" style={`--i:${NAV.length + 4}`}>
+        <button
+          class="menu-link is-desplegable"
+          type="button"
+          aria-expanded="false"
+          aria-controls="menu-idiomas"
+          aria-label={`${t.idioma}: ${NOMBRES[idioma]}`}
+        >
+          <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d={GLOBO}></path>
+          </svg>
+          {NOMBRES[idioma]}
+          <svg class="trazo desplegable-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d={ABAJO}></path>
+          </svg>
+        </button>
+        <div class="desplegable-panel" id="menu-idiomas">
+          <div class="desplegable-caja">
+            <ul class="desplegable-lista" aria-label={t.idioma}>
+              {
+                IDIOMAS.map((id, j) => (
+                  <li style={`--j:${j}`}>
+                    <a
+                      class="desplegable-opcion"
+                      href={alternos[id]}
+                      hreflang={LANG[id]}
+                      lang={LANG[id]}
+                      data-idioma={id}
+                      aria-current={id === idioma ? "true" : undefined}
+                    >
+                      <img
+                        class="idioma-bandera"
+                        src={BANDERA[id]}
+                        alt=""
+                        width="21"
+                        height="14"
+                        decoding="async"
+                        draggable="false"
+                      />
+                      <span class="desplegable-nombre">{NOMBRES[id]}</span>
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+        </div>
       </li>
     </ul>
   </nav>
@@ -48,11 +210,11 @@ const ARROW_UP =
        la flecha se corre sola hacia la izquierda y el par queda centrado. -->
   <div class="top-join-slot">
     <div class="top-join-track">
-      <a class="top-join" href={DISCORD_URL} data-open-modal="join-modal">
-        <svg class="top-join-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path fill="currentColor" d={DISCORD_ICON_PATH}></path>
+      <a class="top-join" href={proyecto}>
+        <svg class="top-join-icon" viewBox={PROJECT_ICON_VIEWBOX} aria-hidden="true" focusable="false">
+          <path fill="currentColor" d={PROJECT_ICON_PATH}></path>
         </svg>
-        <span class="top-join-label">Únete</span>
+        <span class="top-join-label">{PROJECT_LABEL[idioma]}</span>
       </a>
     </div>
   </div>
@@ -62,23 +224,116 @@ const ARROW_UP =
 <div class="menu-backdrop" aria-hidden="true"></div>
 
 <script>
+  import { CLAVE_IDIOMA } from "../lib/idioma";
+
   const menu = document.querySelector<HTMLElement>(".site-menu");
   const toggle = menu?.querySelector<HTMLButtonElement>(".menu-toggle");
 
   if (menu && toggle) {
+    // Las pastillas que abren una lista (sistemas e idioma): una abierta a
+    // la vez (abrir una cierra la otra), y se cierran también con el menú.
+    const desplegables = [...menu.querySelectorAll<HTMLElement>(".desplegable")];
+    const setLista = (item: HTMLElement, open: boolean) => {
+      item.classList.toggle("is-open", open);
+      item.querySelector(".is-desplegable")?.setAttribute("aria-expanded", String(open));
+    };
+    const abrirLista = (item: HTMLElement) =>
+      desplegables.forEach((otro) => setLista(otro, otro === item));
+
     // .is-open lo deja abierto al tocarlo (celular) o al hacer clic; con el
     // mouse alcanza con pasar por encima (lo maneja el CSS con :hover).
     const setOpen = (open: boolean) => {
       menu.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", String(open));
-      toggle.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
+      toggle.setAttribute("aria-label", (open ? toggle.dataset.cerrar : toggle.dataset.abrir) ?? "");
+      if (!open) desplegables.forEach((item) => setLista(item, false));
     };
 
     toggle.addEventListener("click", () => setOpen(!menu.classList.contains("is-open")));
     menu.addEventListener("mouseenter", () => toggle.setAttribute("aria-expanded", "true"));
     menu.addEventListener("mouseleave", () => setOpen(false));
-    menu.querySelectorAll(".menu-link").forEach((link) =>
+    // Los links cierran el menú (también los de los sistemas; los idiomas,
+    // más abajo).
+    menu.querySelectorAll("a.menu-link, a.desplegable-opcion:not([data-idioma])").forEach((link) =>
       link.addEventListener("click", () => setOpen(false)),
+    );
+
+    // Pantallas anchas con mouse: la lista se abre al pasar por encima de la
+    // pastilla y se cierra un momento después de salir (así no se cierra si
+    // el mouse se escapa un poco en el camino hacia una opción). Si ya hay
+    // otra abierta, cambia recién si el mouse se queda: yendo en diagonal
+    // hacia la última opción de Sistemas se puede pasar un instante por
+    // encima de la pastilla del idioma.
+    const conMouse = matchMedia("(hover: hover) and (min-width: 601px)");
+    const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
+    const menuLista = menu.querySelector<HTMLElement>(".menu-list");
+    desplegables.forEach((item) => {
+      let cerrarLuego = 0;
+      let abrirLuego = 0;
+      item.addEventListener("mouseenter", () => {
+        if (!conMouse.matches) return;
+        clearTimeout(cerrarLuego);
+        const otraAbierta = desplegables.some((otro) => otro !== item && otro.classList.contains("is-open"));
+        if (otraAbierta) abrirLuego = window.setTimeout(() => abrirLista(item), 150);
+        else abrirLista(item);
+      });
+      item.addEventListener("mouseleave", () => {
+        if (!conMouse.matches) return;
+        clearTimeout(abrirLuego);
+        cerrarLuego = window.setTimeout(() => setLista(item, false), 150);
+      });
+
+      // Tocarla (o Enter) la abre y la cierra. Con el mouse encima ya está
+      // abierta: el clic no la cierra.
+      item.querySelector(".is-desplegable")?.addEventListener("click", () => {
+        const abierta = item.classList.contains("is-open");
+        if ((conMouse.matches && item.matches(":hover")) || !abierta) abrirLista(item);
+        else setLista(item, false);
+        if (!abierta && sinMovimiento.matches) mostrarEntera(item);
+      });
+
+      // En celular la lista se abre debajo de la pastilla: cuando termina de
+      // abrirse, si quedó cortada abajo de la pantalla, el menú se desliza
+      // hasta mostrarla entera.
+      item.querySelector(".desplegable-panel")?.addEventListener("transitionend", (event) => {
+        if ((event as TransitionEvent).propertyName !== "grid-template-rows") return;
+        mostrarEntera(item);
+        marcarDeslizado();
+      });
+    });
+
+    // Para desvanecer lo de arriba mientras el menú está deslizado.
+    const marcarDeslizado = () => menuLista?.classList.toggle("is-deslizado", (menuLista?.scrollTop ?? 0) > 1);
+    menuLista?.addEventListener("scroll", marcarDeslizado, { passive: true });
+
+    function mostrarEntera(item: HTMLElement) {
+      const lista = item.querySelector(".desplegable-lista");
+      if (!lista || !item.classList.contains("is-open") || conMouse.matches) return;
+      const corte = lista.getBoundingClientRect().bottom + 12 - innerHeight;
+      if (corte > 0) menuLista?.scrollBy({ top: corte, behavior: sinMovimiento.matches ? "auto" : "smooth" });
+    }
+
+    // La sección que se está viendo: la última que empieza antes de la mitad
+    // de la pantalla (en la portada, ninguna). En el otro idioma se sigue ahí.
+    const seccionActual = () => {
+      let id = "";
+      document.querySelectorAll<HTMLElement>("main section[id]").forEach((section) => {
+        if (section.getBoundingClientRect().top <= innerHeight / 2) id = section.id;
+      });
+      return id ? `#${id}` : "";
+    };
+
+    // Elegir un idioma lo guarda (manda sobre el del navegador en las
+    // próximas visitas) y pasa a esa versión. El de la página solo cierra.
+    menu.querySelectorAll<HTMLAnchorElement>("[data-idioma]").forEach((link) =>
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        try {
+          localStorage.setItem(CLAVE_IDIOMA, link.dataset.idioma ?? "");
+        } catch {}
+        if (link.hasAttribute("aria-current")) setOpen(false);
+        else location.assign(link.pathname + seccionActual());
+      }),
     );
     document.addEventListener("click", (event) => {
       if (!menu.contains(event.target as Node)) setOpen(false);
@@ -86,39 +341,27 @@ const ARROW_UP =
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") setOpen(false);
     });
-
-    // Al cerrar una ventana ("Únete", Newsletter, Contacto) el navegador
-    // devuelve el foco al link del menú que la abrió, y eso dejaba el menú
-    // abierto: se le saca el foco.
-    document.querySelectorAll("dialog[data-modal]").forEach((dialog) =>
-      dialog.addEventListener("close", () => {
-        const focused = document.activeElement;
-        if (focused instanceof HTMLElement && menu.contains(focused)) focused.blur();
-      }),
-    );
   }
 
-  // "Únete" de arriba: aparece cuando el "Únete" de la portada ya quedó atrás
-  // (pasó por debajo de la barra de arriba). En páginas sin ese botón, siempre.
+  // "Iniciar proyecto" de arriba: aparece recién cuando el de la portada ya
+  // quedó atrás, es decir, salió entero de la pantalla por arriba (mientras se
+  // ve, aunque sea un pedazo, no hacen falta dos). Al volver a subir se
+  // esconde apenas el de la portada asoma. En páginas sin ese botón, siempre.
   const bar = document.querySelector<HTMLElement>(".top-bar");
   const anchor = document.querySelector<HTMLElement>("[data-join-anchor]");
 
   if (bar && !anchor) bar.classList.add("show-join");
   if (bar && anchor) {
-    const BAR_ZONE = 88; // alto aproximado de la barra fija de arriba
-    new IntersectionObserver(
-      ([entry]) => {
-        const passed = !entry.isIntersecting && entry.boundingClientRect.top < BAR_ZONE;
-        bar.classList.toggle("show-join", passed);
-      },
-      { rootMargin: `-${BAR_ZONE}px 0px 0px 0px` },
-    ).observe(anchor);
+    new IntersectionObserver(([entry]) => {
+      const passed = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+      bar.classList.toggle("show-join", passed);
+    }).observe(anchor);
   }
 </script>
 
 <style>
   /* Arriba de todo, centrado a lo ancho: la flecha sola, o la flecha y
-     "Únete" juntos. */
+     "Iniciar proyecto" juntos. */
   .top-bar {
     position: fixed;
     top: max(16px, 2.5vw);
@@ -126,6 +369,9 @@ const ARROW_UP =
     z-index: 50;
     display: flex;
     align-items: flex-start;
+    /* El ancho de su contenido: con left 50% el ancho disponible sería la
+       mitad de la pantalla, y en celular "Iniciar proyecto" no entraría. */
+    width: max-content;
     translate: -50% 0;
   }
 
@@ -135,7 +381,7 @@ const ARROW_UP =
     z-index: 1;
   }
 
-  /* Columna del "Únete": de 0 al ancho del botón (0fr → 1fr). */
+  /* Columna de "Iniciar proyecto": de 0 al ancho del botón (0fr → 1fr). */
   .top-join-slot {
     display: grid;
     grid-template-columns: 0fr;
@@ -146,7 +392,8 @@ const ARROW_UP =
     min-width: 0;
   }
 
-  /* Escondido: un círculo del tamaño de la flecha, metido detrás de ella.
+  /* Escondido: un círculo del alto del botón del menú, metido detrás de su
+     punta derecha.
      Al aparecer se desliza hacia la derecha y se estira hasta ser la pastilla. */
   .top-join {
     --h: 52px;
@@ -222,8 +469,8 @@ const ARROW_UP =
     transition-delay: 0.2s;
   }
 
-  /* Con el menú abierto, toda la web de atrás queda difuminada y oscurecida,
-     como con la ventana del newsletter. Queda debajo del menú (z-index 50). */
+  /* Con el menú abierto, toda la web de atrás queda difuminada y oscurecida.
+     Queda debajo del menú (z-index 50). */
   .menu-backdrop {
     position: fixed;
     inset: 0;
@@ -240,7 +487,7 @@ const ARROW_UP =
   }
 
   /* Abierto, el fondo atrapa el toque de afuera: cierra el menú sin apretar
-     lo que hay detrás (por ejemplo "Únete" en el celular). */
+     lo que hay detrás (por ejemplo "Iniciar proyecto" en el celular). */
   .top-bar:has(.site-menu:hover) ~ .menu-backdrop,
   .top-bar:has(.site-menu.is-open) ~ .menu-backdrop,
   .top-bar:has(.site-menu :focus-visible) ~ .menu-backdrop {
@@ -252,25 +499,44 @@ const ARROW_UP =
       visibility 0s;
   }
 
+  /* Pastilla como "Iniciar proyecto": la flecha a la izquierda y "Menú". */
   .menu-toggle {
-    display: grid;
-    place-items: center;
-    width: 52px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     height: 52px;
-    padding: 0;
+    padding: 0 22px 0 14px;
     border: 0;
-    border-radius: 50%;
+    border-radius: 999px;
     background: var(--lima);
     color: var(--verde-oscuro);
+    font-family: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    white-space: nowrap;
     cursor: pointer;
     transition:
       background-color 0.15s ease,
       transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
+  /* Celulares muy angostos: un poco menos de relleno, así "Menú" e
+     "Iniciar proyecto" entran juntos. */
+  @media (max-width: 360px) {
+    .menu-toggle {
+      padding: 0 18px 0 12px;
+    }
+
+    .top-join {
+      --gap: 8px;
+      padding: 0 18px 0 16px;
+    }
+  }
+
   .menu-arrow {
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
+    flex: none;
     transition: rotate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
@@ -308,7 +574,7 @@ const ARROW_UP =
     transition-delay: 0s;
   }
 
-  .menu-list li {
+  .menu-list > li {
     opacity: 0;
     filter: blur(4px);
     transform: translateY(-14px) scale(0.92);
@@ -319,10 +585,51 @@ const ARROW_UP =
       transform 0.2s ease;
   }
 
+  /* En celular, con "Iniciar proyecto" al lado, la flecha queda corrida a la
+     izquierda y el menú centrado debajo se saldría de la pantalla: se alinea
+     al borde izquierdo de la flecha y cae hacia la derecha. */
+  /* En celular, si el menú no entra en la pantalla (con una lista abierta,
+     en un celular bajo), se desliza dentro de sí mismo. Con aire a los
+     costados y abajo para las sombras, que si no quedarían cortadas. */
+  @media (max-width: 600px) {
+    .menu-list {
+      max-height: calc(100dvh - max(16px, 2.5vw) - 52px);
+      padding: 12px 24px 24px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+
+    .menu-list::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Deslizado, lo de arriba se desvanece debajo de la flecha en vez de
+       quedar cortado. */
+    .menu-list.is-deslizado {
+      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28px);
+      mask-image: linear-gradient(to bottom, transparent, #000 28px);
+    }
+
+    .top-bar.show-join .menu-list {
+      left: -24px;
+      translate: none;
+      align-items: flex-start;
+    }
+
+    .top-bar.show-join .menu-list > li {
+      transform-origin: left top;
+    }
+
+    .top-bar.show-join .desplegable {
+      align-items: flex-start;
+    }
+  }
+
   /* Caen uno detrás del otro. */
-  .site-menu:hover .menu-list li,
-  .site-menu.is-open .menu-list li,
-  .site-menu:has(:focus-visible) .menu-list li {
+  .site-menu:hover .menu-list > li,
+  .site-menu.is-open .menu-list > li,
+  .site-menu:has(:focus-visible) .menu-list > li {
     opacity: 1;
     filter: blur(0);
     transform: none;
@@ -364,14 +671,262 @@ const ARROW_UP =
     background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
   }
 
-  /* Discord: la misma pastilla, en azul con texto y logo azul oscuro. */
-  .menu-link.is-discord {
+  /* "Iniciar proyecto": la misma pastilla, en azul con texto e ícono azul oscuro. */
+  .menu-link.is-project {
     background: var(--azul);
     color: var(--azul-oscuro);
   }
 
-  .menu-link.is-discord:hover {
+  .menu-link.is-project:hover {
     background: color-mix(in oklab, var(--azul) 85%, var(--blanco));
+  }
+
+  /* Sistemas e idioma: la misma pastilla, oscura y con texto claro, con una
+     flecha que señala para dónde se abre su lista: abajo en celular, a la
+     derecha en pantallas más anchas. */
+  .desplegable {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .menu-link.is-desplegable {
+    padding-right: 12px;
+    border: 0;
+    background: color-mix(in oklab, var(--fg) 11%, var(--bg));
+    color: var(--fg);
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .menu-link.is-desplegable:hover {
+    background: color-mix(in oklab, var(--fg) 17%, var(--bg));
+  }
+
+  .trazo path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .menu-link .desplegable-chev {
+    width: 18px;
+    height: 18px;
+    margin-left: -2px;
+    transition:
+      rotate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+      translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .desplegable.is-open .desplegable-chev {
+    rotate: 180deg;
+  }
+
+  /* La lista. En celular se abre debajo de la pastilla (de 0 a su alto) y
+     las opciones bajan una detrás de la otra, desenfocadas al principio.
+     Rápido al arrancar y lento al final. Cerrada, no se puede tocar ni
+     enfocar. */
+  .desplegable-panel {
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.4s var(--ease),
+      visibility 0s linear 0.4s;
+  }
+
+  .desplegable.is-open .desplegable-panel {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition:
+      grid-template-rows 0.55s var(--ease),
+      visibility 0s;
+  }
+
+  /* Con lugar alrededor para la sombra de la lista, que si no quedaría
+     cortada. */
+  .desplegable-caja {
+    min-height: 0;
+    overflow: hidden;
+    margin: 0 -20px -24px;
+    padding: 0 20px 24px;
+  }
+
+  /* Un poco de aire entre las opciones: los recuadros (el del mouse y el
+     del idioma de la página) no se tocan. */
+  .desplegable-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 8px 0 0;
+    padding: 6px;
+    list-style: none;
+    border-radius: 24px;
+    background: color-mix(in oklab, var(--fg) 11%, var(--bg));
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  }
+
+  .desplegable-lista li {
+    opacity: 0;
+    filter: blur(4px);
+    translate: 0 -8px;
+    transition:
+      opacity 0.2s ease,
+      filter 0.2s ease,
+      translate 0.2s ease;
+  }
+
+  .desplegable.is-open .desplegable-lista li {
+    opacity: 1;
+    filter: blur(0);
+    translate: 0 0;
+    transition:
+      opacity 0.5s var(--ease) calc(0.06s + var(--j) * 0.05s),
+      filter 0.5s var(--ease) calc(0.06s + var(--j) * 0.05s),
+      translate 0.6s var(--ease) calc(0.06s + var(--j) * 0.05s);
+  }
+
+  /* Pantallas más anchas: la lista sale a la derecha de la pastilla, con la
+     parte de arriba a su altura, desde ella: desenfocada, un poco más chica
+     y corrida hacia la izquierda; las opciones llegan una detrás de la otra.
+     El espacio entre las dos es parte de la lista (padding) y debajo de la
+     mitad derecha de la pastilla hay un puente invisible (::after), del alto
+     que le falta a la pastilla para llegar al final de su lista: el mouse
+     puede ir en diagonal hasta la última opción sin salirse. */
+  @media (min-width: 601px) {
+    .menu-link .desplegable-chev {
+      rotate: -90deg;
+    }
+
+    .desplegable.is-open .desplegable-chev {
+      rotate: -90deg;
+      translate: 2px 0;
+    }
+
+    .desplegable-panel {
+      position: absolute;
+      top: 0;
+      left: 100%;
+      display: block;
+      padding-left: 10px;
+      transition: visibility 0s linear 0.3s;
+    }
+
+    .desplegable.is-open .desplegable-panel {
+      transition: visibility 0s;
+    }
+
+    .desplegable-caja {
+      overflow: visible;
+      margin: 0;
+      padding: 0;
+    }
+
+    .desplegable-lista {
+      margin: 0;
+      opacity: 0;
+      filter: blur(6px);
+      translate: -10px 0;
+      scale: 0.96;
+      transform-origin: left top;
+      transition:
+        opacity 0.2s ease,
+        filter 0.2s ease,
+        translate 0.2s ease,
+        scale 0.2s ease;
+    }
+
+    .desplegable.is-open .desplegable-lista {
+      opacity: 1;
+      filter: blur(0);
+      translate: 0 0;
+      scale: 1;
+      transition:
+        opacity 0.45s var(--ease),
+        filter 0.45s var(--ease),
+        translate 0.55s var(--ease),
+        scale 0.55s var(--ease);
+    }
+
+    .desplegable-lista li {
+      translate: -6px 0;
+    }
+
+    .desplegable.is-open::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      right: 0;
+      height: 96px;
+    }
+
+    /* Los sistemas son dos: su lista es más corta. */
+    .sistemas.is-open::after {
+      height: 52px;
+    }
+  }
+
+  /* Cada opción: a la izquierda la bandera (idiomas) o el ícono (sistemas),
+     y el nombre. Con el mouse encima aparece su recuadro; el idioma de la
+     página lo tiene siempre, en lima. */
+  .desplegable-opcion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 172px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 999px;
+    color: var(--fg);
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease;
+  }
+
+  .idioma-bandera {
+    width: 21px;
+    height: 14px;
+    flex: none;
+    border-radius: 3px;
+    user-select: none;
+  }
+
+  /* Del ancho de las banderas, así los nombres quedan en la misma columna
+     en las dos listas. */
+  .desplegable-icono {
+    width: 21px;
+    height: 18px;
+    flex: none;
+  }
+
+  .desplegable-nombre {
+    flex: 1;
+  }
+
+  .desplegable-opcion:hover {
+    background: color-mix(in oklab, var(--fg) 12%, transparent);
+  }
+
+  .desplegable-opcion[aria-current] {
+    background: color-mix(in oklab, var(--lima) 14%, transparent);
+    color: var(--lima);
+    font-weight: 700;
+  }
+
+  .desplegable-opcion[aria-current]:hover {
+    background: color-mix(in oklab, var(--lima) 20%, transparent);
+  }
+
+  .desplegable-opcion:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: -2px;
   }
 
   /* Mismo efecto que los otros botones: se compactan al pasar el mouse. */
@@ -405,6 +960,9 @@ const ARROW_UP =
 
   @media (prefers-reduced-motion: reduce) {
     .menu-list li,
+    .desplegable-panel,
+    .desplegable-lista,
+    .desplegable-chev,
     .menu-backdrop,
     .menu-arrow,
     .top-join-slot,

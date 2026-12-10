@@ -1,0 +1,1574 @@
+---
+// "Agendar meet" (src/pages/meet.astro): para reservar una videollamada de
+// una hora por Google Meet, que queda en el Google Calendar del estudio (y a
+// quien agenda le llega la invitación por correo).
+// Arriba, el título y la descripción con los efectos de la portada, y tres
+// datos: cuánto dura, que es por Google Meet y en qué hora están los
+// horarios (la de quien mira: la da su navegador).
+// Debajo, una tarjeta con dos pasos que se reemplazan, de costado (la
+// tarjeta cambia de alto acompañando):
+// 1. El día, en un calendario (los que tienen lugar, marcados en azul) y, al
+//    lado (en el celular, debajo), sus horarios. Arranca en el primer día
+//    con lugar. Tocar un horario pasa al paso 2. Debajo, un link al
+//    formulario de contacto, por si ninguno le sirve.
+// 2. Lo elegido (con "Cambiar", que vuelve al paso 1) y sus datos: nombre,
+//    correo (ahí le llega la invitación), empresa y de qué quiere hablar
+//    (estos dos, opcionales). "Confirmar meet" lo agenda. Si falta algo, lo
+//    marca como el formulario de contacto: tiembla, se pone rojo y dice qué
+//    poner.
+// Al final, "¡Meet agendado!", con el día, a qué correo fue la invitación y
+// el link del Meet.
+// Los horarios los da src/pages/api/meet.ts (las reglas, en
+// src/lib/agenda.ts). Si no responde, lo dice y ofrece el formulario.
+// Los textos de cada idioma van en T; los que usa el script, en
+// data-textos.
+import { MAX_POR_DIA } from "../lib/agenda";
+import { MESES, SEMANA } from "../lib/fechas";
+import { aPortada, idiomaDe, type Textos } from "../lib/idioma";
+import { MEET_LOGO, MEET_VIEWBOX } from "../lib/meet";
+import { palabrasEscritas, palabrasMezcladas } from "../lib/palabras";
+
+// Íconos de 24×24 de trazo grueso y redondeado, como los del formulario de
+// contacto.
+const TRAZO =
+  'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+const ICONOS = {
+  izquierda: `<path ${TRAZO} d="m14.5 6-6 6 6 6"/>`,
+  derecha: `<path ${TRAZO} d="m9.5 6 6 6-6 6"/>`,
+  listo: `<path ${TRAZO} d="M5 12.5l4.5 4.5L19 7.5"/>`,
+  calendario: `<rect ${TRAZO} x="3.5" y="5" width="17" height="15.5" rx="3"/><path ${TRAZO} d="M8 3v4M16 3v4M3.5 10.5h17"/>`,
+  reloj: `<circle ${TRAZO} cx="12" cy="12" r="8.5"/><path ${TRAZO} d="M12 7.5V12l3 2"/>`,
+  // Un globo terráqueo: el huso horario.
+  globo:
+    `<circle ${TRAZO} cx="12" cy="12" r="8.5"/>` +
+    `<path ${TRAZO} d="M3.5 12h17M12 3.5c2.3 2.3 3.4 5.1 3.4 8.5s-1.1 6.2-3.4 8.5c-2.3-2.3-3.4-5.1-3.4-8.5s1.1-6.2 3.4-8.5Z"/>`,
+};
+
+interface TextosAgenda {
+  titulo: string;
+  /** Debajo del título, en gris. */
+  descripcion: string;
+  duracion: string;
+  /** El huso de los horarios hasta que el navegador da el suyo. */
+  zona: string;
+  cal: { anterior: string; siguiente: string };
+  /** El link al formulario de contacto, debajo de los horarios. */
+  otro: string;
+  cambiar: string;
+  nombre: { label: string; placeholder: string };
+  correo: { label: string; placeholder: string };
+  empresa: { label: string; placeholder: string };
+  tema: { label: string; placeholder: string };
+  opcional: string;
+  confirmar: string;
+  /** Al lado del label, en rojo, si eso falta al confirmar. */
+  falta: { nombre: string; correo: string };
+  /** El título va con un "!" en lima al final. */
+  hecho: { titulo: string; abrir: string };
+  cliente: {
+    /** "{ciudad}": la del huso de quien mira. */
+    zona: string;
+    cargando: string;
+    error: string;
+    reintentar: string;
+    vacio: string;
+    ocupado: string;
+    envio: string;
+    /** Entre la hora de inicio y la de fin. */
+    hasta: string;
+    /** "{correo}": el que escribió. */
+    hecho: string;
+  };
+}
+
+const T: Textos<TextosAgenda> = {
+  es: {
+    titulo: "Agenda un meet",
+    descripcion:
+      "Una hora por Google Meet para conocer tu proyecto. Elige el día y el horario, y te llega la invitación al correo.",
+    duracion: "1 hora",
+    zona: "Hora de Buenos Aires",
+    cal: { anterior: "Mes anterior", siguiente: "Mes siguiente" },
+    otro: "¿Ningún horario te sirve? Escríbenos",
+    cambiar: "Cambiar",
+    nombre: { label: "Tu nombre", placeholder: "¿Cómo te llamas?" },
+    correo: { label: "Tu correo electrónico", placeholder: "¿Dónde te llega la invitación?" },
+    empresa: { label: "Tu empresa", placeholder: "¿Dónde trabajas?" },
+    tema: { label: "¿De qué quieres hablar?", placeholder: "Cuéntanos de tu proyecto" },
+    opcional: "(opcional)",
+    confirmar: "Confirmar meet",
+    falta: { nombre: "(escribe tu nombre)", correo: "(escribe un correo válido)" },
+    hecho: { titulo: "¡Meet agendado", abrir: "Abrir Google Meet" },
+    cliente: {
+      zona: "Hora de {ciudad}",
+      cargando: "Buscando horarios…",
+      error: "No pudimos cargar los horarios.",
+      reintentar: "Reintentar",
+      vacio: "No quedan horarios en las próximas semanas.",
+      ocupado: "Ese horario se acaba de ocupar. Elige otro.",
+      envio: "No se pudo agendar. Inténtalo de nuevo.",
+      hasta: "a",
+      hecho: "Te mandamos la invitación a {correo}.",
+    },
+  },
+  en: {
+    titulo: "Book a Meet",
+    descripcion:
+      "One hour on Google Meet to get to know your project. Pick a day and a time, and the invite lands in your inbox.",
+    duracion: "1 hour",
+    zona: "Buenos Aires time",
+    cal: { anterior: "Previous month", siguiente: "Next month" },
+    otro: "None of these times work? Write to us",
+    cambiar: "Change",
+    nombre: { label: "Your name", placeholder: "What’s your name?" },
+    correo: { label: "Your email", placeholder: "Where do we send the invite?" },
+    empresa: { label: "Your company", placeholder: "Where do you work?" },
+    tema: { label: "What would you like to talk about?", placeholder: "Tell us a bit about your project" },
+    opcional: "(optional)",
+    confirmar: "Confirm booking",
+    falta: { nombre: "(enter your name)", correo: "(enter a valid email)" },
+    hecho: { titulo: "You’re booked", abrir: "Open Google Meet" },
+    cliente: {
+      zona: "{ciudad} time",
+      cargando: "Finding times…",
+      error: "We couldn’t load the times.",
+      reintentar: "Try again",
+      vacio: "No times left in the coming weeks.",
+      ocupado: "That time was just taken. Pick another one.",
+      envio: "We couldn’t book it. Please try again.",
+      hasta: "–",
+      hecho: "We sent the invite to {correo}.",
+    },
+  },
+  pt: {
+    titulo: "Agende um meet",
+    descripcion:
+      "Uma hora no Google Meet para conhecer o seu projeto. Escolha o dia e o horário, e o convite chega no seu e-mail.",
+    duracion: "1 hora",
+    zona: "Horário de Buenos Aires",
+    cal: { anterior: "Mês anterior", siguiente: "Próximo mês" },
+    otro: "Nenhum horário serve? Escreva para nós",
+    cambiar: "Alterar",
+    nombre: { label: "Seu nome", placeholder: "Como você se chama?" },
+    correo: { label: "Seu e-mail", placeholder: "Para onde mandamos o convite?" },
+    empresa: { label: "Sua empresa", placeholder: "Onde você trabalha?" },
+    tema: { label: "Sobre o que você quer falar?", placeholder: "Conte um pouco do seu projeto" },
+    opcional: "(opcional)",
+    confirmar: "Confirmar meet",
+    falta: { nombre: "(escreva seu nome)", correo: "(escreva um e-mail válido)" },
+    hecho: { titulo: "Meet agendado", abrir: "Abrir Google Meet" },
+    cliente: {
+      zona: "Horário de {ciudad}",
+      cargando: "Buscando horários…",
+      error: "Não conseguimos carregar os horários.",
+      reintentar: "Tentar de novo",
+      vacio: "Não há horários livres nas próximas semanas.",
+      ocupado: "Esse horário acabou de ser ocupado. Escolha outro.",
+      envio: "Não foi possível agendar. Tente de novo.",
+      hasta: "às",
+      hecho: "Enviamos o convite para {correo}.",
+    },
+  },
+};
+
+const idioma = idiomaDe(Astro.url);
+const t = T[idioma];
+const tituloPalabras = palabrasMezcladas(t.titulo, 271828);
+const [descPalabras] = palabrasEscritas([t.descripcion]);
+// El mes de hoy, hasta que llegan los horarios (en el build: el script lo
+// corrige si la página es de otro mes).
+const hoy = new Date();
+// La lista de horarios guarda lugar para el día que más tiene (de a uno por
+// fila en la compu, de a tres o de a dos en el celular): así la tarjeta no
+// cambia de alto al pasar de un día a otro.
+const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--filas-2:${Math.ceil(MAX_POR_DIA / 2)}`;
+---
+
+<section class="agenda" aria-labelledby="agenda-titulo" data-idioma={idioma} data-textos={JSON.stringify(t.cliente)}>
+  <header class="agenda-head">
+    <h1 class="agenda-titulo" id="agenda-titulo">
+      {
+        tituloPalabras.map((palabra) => (
+          <>
+            <span class="palabra-mezclada" style={palabra.style}>
+              {palabra.text}
+            </span>{" "}
+          </>
+        ))
+      }
+    </h1>
+    <p class="agenda-desc">
+      {
+        descPalabras.map(({ word, i }) => (
+          <>
+            <span class="palabra-escrita" style={`--i:${i}`}>
+              {word}
+            </span>{" "}
+          </>
+        ))
+      }
+    </p>
+    <ul class="agenda-datos">
+      <li style="--i:0">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.reloj} />
+        {t.duracion}
+      </li>
+      <li style="--i:1">
+        <svg class="dato-meet" viewBox={MEET_VIEWBOX} aria-hidden="true" focusable="false">
+          <path fill="currentColor" fill-rule="evenodd" d={MEET_LOGO}></path>
+        </svg>
+        Google Meet
+      </li>
+      <li style="--i:2">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.globo} />
+        <span class="dato-zona" data-zona>{t.zona}</span>
+      </li>
+    </ul>
+  </header>
+
+  <div class="tarjeta" data-tarjeta>
+    <div class="paso paso-dia" data-paso="dia">
+      <div class="cal" data-cal>
+        <div class="cal-head">
+          <button type="button" class="cal-nav" data-cal-nav="-1" aria-label={t.cal.anterior} disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.izquierda} />
+          </button>
+          <span class="cal-mes" aria-live="polite" data-cal-mes>
+            {MESES[idioma][hoy.getMonth()]} {hoy.getFullYear()}
+          </span>
+          <button type="button" class="cal-nav" data-cal-nav="1" aria-label={t.cal.siguiente} disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.derecha} />
+          </button>
+        </div>
+        <div class="cal-semana" aria-hidden="true">
+          {SEMANA[idioma].map((dia) => <span>{dia}</span>)}
+        </div>
+        <div class="cal-dias" data-cal-dias>
+          {Array.from({ length: 42 }, () => <button type="button" class="cal-dia" tabindex="-1" disabled />)}
+        </div>
+      </div>
+
+      <div class="horas">
+        <p class="horas-dia" id="agenda-dia" data-horas-dia>{t.cliente.cargando}</p>
+        <ul class="horas-lista" style={lugar} aria-labelledby="agenda-dia" aria-busy="true" data-horas>
+          {Array.from({ length: 4 }, (_, i) => <li class="hora-fantasma" style={`--i:${i}`} />)}
+        </ul>
+        <p class="horas-aviso" role="status" data-aviso hidden></p>
+        <button type="button" class="reintentar" data-reintentar hidden>{t.cliente.reintentar}</button>
+        <a class="horas-otro" href={aPortada(Astro.url, "#contacto")}>{t.otro}</a>
+      </div>
+    </div>
+
+    <form class="paso paso-datos" data-paso="datos" novalidate hidden>
+      <div class="elegido" tabindex="-1" data-elegido>
+        <svg class="elegido-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.calendario} />
+        <span class="elegido-texto">
+          <span class="elegido-dia" data-elegido-dia></span>
+          <span class="elegido-hora" data-elegido-hora></span>
+        </span>
+        <button type="button" class="cambiar" data-cambiar>{t.cambiar}</button>
+      </div>
+
+      <label class="campo">
+        <span class="etiqueta">{t.nombre.label} <span class="falta">{t.falta.nombre}</span></span>
+        <span class="flotante">
+          <input
+            class="caja"
+            type="text"
+            name="nombre"
+            placeholder=" "
+            autocomplete="name"
+            maxlength="100"
+            enterkeyhint="next"
+          />
+          <span class="flota" aria-hidden="true">{t.nombre.placeholder}</span>
+        </span>
+      </label>
+
+      <label class="campo">
+        <span class="etiqueta">{t.correo.label} <span class="falta">{t.falta.correo}</span></span>
+        <span class="flotante">
+          <input
+            class="caja"
+            type="email"
+            name="correo"
+            placeholder=" "
+            autocomplete="email"
+            maxlength="200"
+            enterkeyhint="next"
+          />
+          <span class="flota" aria-hidden="true">{t.correo.placeholder}</span>
+        </span>
+      </label>
+
+      <label class="campo">
+        <span class="etiqueta">{t.empresa.label} <span class="opcional">{t.opcional}</span></span>
+        <span class="flotante">
+          <input
+            class="caja"
+            type="text"
+            name="empresa"
+            placeholder=" "
+            autocomplete="organization"
+            maxlength="100"
+            enterkeyhint="next"
+          />
+          <span class="flota" aria-hidden="true">{t.empresa.placeholder}</span>
+        </span>
+      </label>
+
+      <label class="campo">
+        <span class="etiqueta">{t.tema.label} <span class="opcional">{t.opcional}</span></span>
+        <span class="flotante">
+          <textarea class="caja detalles" name="mensaje" placeholder=" " rows="4" maxlength="2000"></textarea>
+          <span class="flota" aria-hidden="true">{t.tema.placeholder}</span>
+        </span>
+      </label>
+
+      <!-- Para los robots: las personas no lo ven (ver src/pages/api/meet.ts). -->
+      <input class="trampa" type="text" name="sitio" tabindex="-1" autocomplete="off" aria-hidden="true" />
+
+      <p class="error" role="alert" data-error hidden></p>
+
+      <button class="confirmar" type="submit">
+        <svg viewBox={MEET_VIEWBOX} aria-hidden="true" focusable="false">
+          <path fill="currentColor" fill-rule="evenodd" d={MEET_LOGO}></path>
+        </svg>
+        <span>{t.confirmar}</span>
+      </button>
+    </form>
+
+    <div class="paso hecho" data-paso="hecho" hidden>
+      <span class="hecho-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false" set:html={ICONOS.listo} />
+      </span>
+      <h2 class="hecho-titulo" tabindex="-1">{t.hecho.titulo}<span class="punto">!</span></h2>
+      <p class="hecho-cuando" data-hecho-cuando></p>
+      <p class="hecho-texto" data-hecho-texto></p>
+      <a class="hecho-meet" target="_blank" rel="noopener" data-hecho-meet hidden>
+        <svg viewBox={MEET_VIEWBOX} aria-hidden="true" focusable="false">
+          <path fill="currentColor" fill-rule="evenodd" d={MEET_LOGO}></path>
+        </svg>
+        {t.hecho.abrir}
+      </a>
+    </div>
+  </div>
+
+  <p class="agenda-prueba" data-prueba hidden>
+    Modo de prueba: falta conectar Google Calendar (ver .env.example). La agenda se ve como si el calendario estuviera
+    vacío y agendar no crea nada.
+  </p>
+</section>
+
+<script>
+  import { DIAS, MESES, aISO, deISO, sumarDias } from "../lib/fechas";
+  import { LANG, type Idioma } from "../lib/idioma";
+
+  const seccion = document.querySelector<HTMLElement>(".agenda");
+  if (seccion) {
+    const idioma = seccion.dataset.idioma as Idioma;
+    const textos = JSON.parse(seccion.dataset.textos!) as Record<
+      "zona" | "cargando" | "error" | "reintentar" | "vacio" | "ocupado" | "envio" | "hasta" | "hecho",
+      string
+    >;
+    const $ = <T extends Element = HTMLElement>(selector: string) => seccion.querySelector<T>(selector)!;
+    const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
+    const conMouse = matchMedia("(hover: hover) and (pointer: fine)");
+
+    // --- El huso de quien mira: "Hora de Madrid". ---
+    const zona = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+    const ciudad = zona.includes("/") ? zona.split("/").pop()!.replaceAll("_", " ") : zona || "UTC";
+    const zonaTexto = $("[data-zona]");
+    zonaTexto.textContent = textos.zona.replace("{ciudad}", ciudad);
+    zonaTexto.classList.add("is-lista");
+
+    // --- Fechas y horas, en el idioma de la página y el huso de quien mira. ---
+    const formatoHora = new Intl.DateTimeFormat(LANG[idioma], { hour: "numeric", minute: "2-digit" });
+    const hora = (iso: string) => formatoHora.format(new Date(iso));
+    /** "Martes 15 de diciembre", "Tuesday, December 15", "Terça-feira, 15 de dezembro" */
+    const diaLargo = (d: Date) => {
+      const texto =
+        idioma === "en"
+          ? `${DIAS.en[d.getDay()]}, ${MESES.en[d.getMonth()]} ${d.getDate()}`
+          : `${DIAS[idioma][d.getDay()]}${idioma === "pt" ? "," : ""} ${d.getDate()} de ${MESES[idioma][d.getMonth()]}`;
+      return texto[0].toUpperCase() + texto.slice(1);
+    };
+    const duracion = { minutos: 60 };
+    /** "13:00 a 14:00" */
+    const tramo = (iso: string) =>
+      `${hora(iso)} ${textos.hasta} ${formatoHora.format(new Date(Date.parse(iso) + duracion.minutos * 60_000))}`;
+
+    // --- Los pasos: uno a la vista. Al cambiar, el que se va sale de
+    // costado y el que llega entra del otro lado, mientras la tarjeta cambia
+    // de alto. ---
+    const tarjeta = $("[data-tarjeta]");
+    const pasos = [...tarjeta.querySelectorAll<HTMLElement>("[data-paso]")];
+    let actual = pasos[0];
+    const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    const irA = (nombre: string, foco?: HTMLElement) => {
+      const nuevo = pasos.find((p) => p.dataset.paso === nombre)!;
+      if (nuevo === actual) return;
+      // Si había un cambio a medio camino, queda terminado de golpe.
+      [tarjeta, ...pasos].forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+      pasos.forEach((p) => {
+        p.classList.remove("is-saliendo");
+        p.hidden = p !== actual;
+      });
+      const viejo = actual;
+      actual = nuevo;
+      const alto = tarjeta.getBoundingClientRect().height;
+      nuevo.hidden = false;
+      if (sinMovimiento.matches) {
+        viejo.hidden = true;
+      } else {
+        viejo.classList.add("is-saliendo");
+        const altoNuevo = tarjeta.getBoundingClientRect().height;
+        const lado = pasos.indexOf(nuevo) > pasos.indexOf(viejo) ? 1 : -1;
+        tarjeta.animate({ height: [`${alto}px`, `${altoNuevo}px`] }, { duration: 480, easing: ease });
+        viejo
+          .animate(
+            { opacity: [1, 0], transform: ["none", `translateX(${-28 * lado}px)`], filter: ["none", "blur(6px)"] },
+            { duration: 200, easing: "ease-in", fill: "forwards" },
+          )
+          .finished.then(
+            () => {
+              viejo.hidden = true;
+              viejo.classList.remove("is-saliendo");
+              viejo.getAnimations().forEach((a) => a.cancel());
+            },
+            () => {},
+          );
+        nuevo.animate(
+          { opacity: [0, 1], transform: [`translateX(${28 * lado}px)`, "none"], filter: ["blur(6px)", "none"] },
+          { duration: 480, delay: 90, easing: ease, fill: "backwards" },
+        );
+      }
+      foco?.focus({ preventScroll: true });
+      // Si la tarjeta quedó arriba de la pantalla (en el celular, tras
+      // elegir un horario de abajo), sube hasta ella.
+      const barra = parseFloat(getComputedStyle(tarjeta).scrollMarginTop) || 0;
+      if (tarjeta.getBoundingClientRect().top < barra - 8) {
+        tarjeta.scrollIntoView({ block: "start", behavior: sinMovimiento.matches ? "auto" : "smooth" });
+      }
+    };
+
+    // --- Paso 1: el calendario y los horarios. ---
+    const botonesDia = [...$("[data-cal-dias]").querySelectorAll<HTMLButtonElement>(".cal-dia")];
+    const mesTexto = $("[data-cal-mes]");
+    const [antes, despues] = [...seccion.querySelectorAll<HTMLButtonElement>("[data-cal-nav]")];
+    const horasDia = $("[data-horas-dia]");
+    const horasLista = $("[data-horas]");
+    const aviso = $("[data-aviso]");
+    const reintentar = $<HTMLButtonElement>("[data-reintentar]");
+
+    /** Los horarios de cada día ("2026-12-15", en el huso de quien mira). */
+    let porDia = new Map<string, string[]>();
+    let hoy = new Date();
+    let ultimo = hoy;
+    let mes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    let elegido = "";
+    let inicio = "";
+
+    const mismoMes = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+
+    const pintarMes = () => {
+      // Seis semanas fijas que empiezan el lunes: el calendario no cambia de alto.
+      const primero = sumarDias(mes, -((mes.getDay() + 6) % 7));
+      const hoyISO = aISO(hoy);
+      botonesDia.forEach((boton, i) => {
+        const d = sumarDias(primero, i);
+        const iso = aISO(d);
+        const delMes = d.getMonth() === mes.getMonth();
+        const libre = delMes && porDia.has(iso);
+        boton.textContent = String(d.getDate());
+        boton.dataset.dia = iso;
+        boton.disabled = !libre;
+        boton.tabIndex = libre && (iso === elegido || !porDia.has(elegido)) ? 0 : -1;
+        boton.classList.toggle("is-fuera", !delMes);
+        boton.classList.toggle("is-libre", libre);
+        boton.setAttribute("aria-label", diaLargo(d));
+        boton.setAttribute("aria-pressed", String(libre && iso === elegido));
+        if (iso === hoyISO) boton.setAttribute("aria-current", "date");
+        else boton.removeAttribute("aria-current");
+      });
+      // Con el día elegido en otro mes, el primero libre de este es el que
+      // se alcanza con Tab.
+      if (!botonesDia.some((b) => b.tabIndex === 0)) {
+        const primeroLibre = botonesDia.find((b) => !b.disabled);
+        if (primeroLibre) primeroLibre.tabIndex = 0;
+      }
+      mesTexto.textContent = `${MESES[idioma][mes.getMonth()]} ${mes.getFullYear()}`;
+      antes.disabled = mismoMes(mes, hoy);
+      despues.disabled = mismoMes(mes, ultimo);
+    };
+
+    const pintarHoras = () => {
+      const lista = porDia.get(elegido) ?? [];
+      horasDia.textContent = diaLargo(deISO(elegido));
+      horasLista.replaceChildren(
+        ...lista.map((iso, i) => {
+          const item = document.createElement("li");
+          item.style.setProperty("--i", String(i));
+          const boton = document.createElement("button");
+          boton.type = "button";
+          boton.className = "hora";
+          boton.dataset.inicio = iso;
+          boton.textContent = hora(iso);
+          item.append(boton);
+          return item;
+        }),
+      );
+    };
+
+    const elegirDia = (iso: string) => {
+      elegido = iso;
+      const d = deISO(iso);
+      if (!mismoMes(d, mes)) mes = new Date(d.getFullYear(), d.getMonth(), 1);
+      pintarMes();
+      pintarHoras();
+    };
+
+    const avisar = (texto: string, conReintento = false) => {
+      aviso.textContent = texto;
+      aviso.hidden = !texto;
+      reintentar.hidden = !conReintento;
+    };
+
+    const cargar = async () => {
+      horasLista.setAttribute("aria-busy", "true");
+      try {
+        const respuesta = await fetch("/api/meet", { cache: "no-store" });
+        const datos = (await respuesta.json()) as {
+          horarios?: string[];
+          hasta?: string;
+          duracion?: number;
+          prueba?: boolean;
+        };
+        if (!respuesta.ok || !datos.horarios) throw new Error(String(respuesta.status));
+        duracion.minutos = datos.duracion ?? 60;
+        $("[data-prueba]").hidden = !datos.prueba;
+        porDia = new Map();
+        for (const iso of datos.horarios) {
+          const dia = aISO(new Date(iso));
+          porDia.set(dia, [...(porDia.get(dia) ?? []), iso]);
+        }
+        hoy = new Date();
+        const dias = [...porDia.keys()];
+        ultimo = [datos.hasta ? deISO(datos.hasta) : hoy, ...dias.map(deISO)].reduce((a, b) => (b > a ? b : a));
+        seccion.classList.add("is-cargada");
+        horasLista.removeAttribute("aria-busy");
+        if (!dias.length) {
+          horasDia.textContent = "";
+          horasLista.replaceChildren();
+          mes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+          pintarMes();
+          avisar(textos.vacio);
+          return;
+        }
+        // El día que ya estaba elegido, si sigue con lugar; si no, el primero.
+        elegirDia(porDia.has(elegido) ? elegido : dias[0]);
+      } catch {
+        // Sin horarios: el calendario queda apagado (no los de una carga anterior).
+        porDia = new Map();
+        pintarMes();
+        horasDia.textContent = "";
+        horasLista.replaceChildren();
+        horasLista.removeAttribute("aria-busy");
+        avisar(textos.error, true);
+      }
+    };
+
+    $("[data-cal-dias]").addEventListener("click", (evento) => {
+      const boton = (evento.target as Element).closest<HTMLButtonElement>(".cal-dia");
+      if (!boton || boton.disabled || boton.dataset.dia === elegido) return;
+      avisar("");
+      elegirDia(boton.dataset.dia!);
+    });
+
+    // Con el teclado, las flechas recorren los días con lugar.
+    $("[data-cal-dias]").addEventListener("keydown", (evento) => {
+      const salto = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[evento.key];
+      if (!salto) return;
+      evento.preventDefault();
+      const dias = [...porDia.keys()].sort();
+      const desde = (document.activeElement as HTMLElement)?.dataset.dia ?? elegido;
+      const destino =
+        salto > 0 ? dias.find((d) => d >= aISO(sumarDias(deISO(desde), salto))) : [...dias].reverse().find((d) => d <= aISO(sumarDias(deISO(desde), salto)));
+      if (!destino) return;
+      avisar("");
+      elegirDia(destino);
+      botonesDia.find((b) => b.dataset.dia === destino)?.focus();
+    });
+
+    [antes, despues].forEach((boton) =>
+      boton.addEventListener("click", () => {
+        mes = new Date(mes.getFullYear(), mes.getMonth() + Number(boton.dataset.calNav), 1);
+        pintarMes();
+      }),
+    );
+
+    reintentar.addEventListener("click", () => {
+      avisar("");
+      horasDia.textContent = textos.cargando;
+      cargar();
+    });
+
+    // --- Paso 2: los datos. ---
+    const form = $<HTMLFormElement>("[data-paso=datos]");
+    const nombre = form.elements.namedItem("nombre") as HTMLInputElement;
+    const correo = form.elements.namedItem("correo") as HTMLInputElement;
+    const confirmar = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    const error = $("[data-error]");
+    const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    horasLista.addEventListener("click", (evento) => {
+      const boton = (evento.target as Element).closest<HTMLButtonElement>(".hora");
+      if (!boton) return;
+      inicio = boton.dataset.inicio!;
+      $("[data-elegido-dia]").textContent = diaLargo(deISO(elegido));
+      $("[data-elegido-hora]").textContent = tramo(inicio);
+      error.hidden = true;
+      irA("datos", conMouse.matches ? nombre : $("[data-elegido]"));
+    });
+
+    $("[data-cambiar]").addEventListener("click", () => {
+      irA("dia", horasLista.querySelector<HTMLElement>(`[data-inicio="${inicio}"]`) ?? undefined);
+    });
+
+    // Lo que falta: tiembla de costado, el borde y el label en rojo y, al
+    // lado del label, qué poner. Se desmarca apenas está bien.
+    const obligatorios = [
+      { control: nombre, ok: () => !!nombre.value.trim() },
+      { control: correo, ok: () => CORREO.test(correo.value.trim()) },
+    ];
+    const marcar = (control: HTMLInputElement, mal: boolean) => {
+      control.setAttribute("aria-invalid", String(mal));
+      control.closest(".campo")!.classList.toggle("is-falta", mal);
+    };
+    form.addEventListener("input", () => {
+      obligatorios.forEach((o) => {
+        if (o.control.getAttribute("aria-invalid") === "true" && o.ok()) marcar(o.control, false);
+      });
+    });
+    const temblar = (el: Element) => {
+      if (sinMovimiento.matches) return;
+      el.animate(
+        [
+          { translate: "0px" },
+          { translate: "-8px" },
+          { translate: "7px" },
+          { translate: "-5px" },
+          { translate: "3px" },
+          { translate: "0px" },
+        ],
+        { duration: 450, easing: "ease-out" },
+      );
+    };
+
+    form.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      if (confirmar.disabled) return;
+      const faltan = obligatorios.filter((o) => !o.ok());
+      obligatorios.forEach((o) => marcar(o.control, faltan.includes(o)));
+      if (faltan.length) {
+        faltan.forEach((o) => temblar(o.control.closest(".flotante")!));
+        faltan[0].control.focus();
+        return;
+      }
+      error.hidden = true;
+      confirmar.disabled = true;
+      confirmar.setAttribute("aria-busy", "true");
+      try {
+        const datos = new FormData(form);
+        const respuesta = await fetch("/api/meet", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            inicio,
+            nombre: nombre.value,
+            correo: correo.value,
+            empresa: datos.get("empresa"),
+            mensaje: datos.get("mensaje"),
+            sitio: datos.get("sitio"),
+            idioma,
+            zona,
+          }),
+        });
+        if (respuesta.status === 409) {
+          // Se ocupó mientras completaba: vuelve al calendario, ya sin ese
+          // horario, y lo dice.
+          irA("dia");
+          await cargar();
+          avisar(textos.ocupado);
+          return;
+        }
+        const resultado = (await respuesta.json().catch(() => ({}))) as { meet?: string | null };
+        if (!respuesta.ok) throw new Error(String(respuesta.status));
+        $("[data-hecho-cuando]").textContent = `${diaLargo(deISO(elegido))} · ${tramo(inicio)}`;
+        $("[data-hecho-texto]").textContent = textos.hecho.replace("{correo}", correo.value.trim());
+        const link = $<HTMLAnchorElement>("[data-hecho-meet]");
+        link.hidden = !resultado.meet;
+        if (resultado.meet) link.href = resultado.meet;
+        irA("hecho", $(".hecho-titulo"));
+      } catch {
+        error.textContent = textos.envio;
+        error.hidden = false;
+      } finally {
+        confirmar.disabled = false;
+        confirmar.removeAttribute("aria-busy");
+      }
+    });
+
+    pintarMes();
+    cargar();
+  }
+</script>
+
+<style>
+  /* La barra fija de arriba ocupa la flecha (52px) y su margen: todo empieza
+     debajo, con aire, como en la página de cada proyecto. */
+  .agenda {
+    --barra: calc(max(16px, 2.5vw) + 52px);
+    --pill: color-mix(in oklab, var(--fg) 7%, var(--bg));
+    --borde: var(--line);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    padding: calc(var(--barra) + clamp(32px, 5vw, 64px)) max(16px, 5vw) var(--space-section);
+    overflow-x: clip;
+  }
+
+  /* Título en azul y descripción en gris, centrados, como en las secciones
+     de la portada. Debajo, los tres datos en fila. */
+  .agenda-head {
+    --t-title: 0.05s;
+    --t-desc: 0.4s;
+    margin: 0 auto var(--space-title);
+    text-align: center;
+  }
+
+  .agenda-titulo {
+    margin: 0;
+    color: var(--azul);
+    font-size: clamp(2.5rem, 1.7rem + 2.8vw, 3.75rem);
+    text-wrap: balance;
+  }
+
+  .agenda-desc {
+    max-width: 34em;
+    margin: 14px auto 0;
+    color: var(--muted);
+    font-size: clamp(1.05rem, 0.98rem + 0.3vw, 1.2rem);
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  .agenda-datos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .agenda-datos li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 16px 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--fg);
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .agenda-datos svg {
+    flex: none;
+    width: 19px;
+    height: 19px;
+    color: var(--lima);
+  }
+
+  .agenda-datos .dato-meet {
+    width: 21px;
+    height: 21px;
+  }
+
+  /* El huso aparece cuando el navegador da el suyo (sin saltar de Buenos
+     Aires a otra ciudad). */
+  .dato-zona {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .dato-zona.is-lista {
+    opacity: 1;
+  }
+
+  /* La tarjeta: los pasos van uno a la vez. El que se va flota encima,
+     sin ocupar lugar, mientras sale. */
+  .tarjeta {
+    --pad: clamp(18px, 3vw, 32px);
+    position: relative;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: var(--pad);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: color-mix(in oklab, var(--fg) 3%, var(--bg));
+    overflow: clip;
+    scroll-margin-top: calc(var(--barra) + 16px);
+  }
+
+  .paso[hidden] {
+    display: none;
+  }
+
+  .paso.is-saliendo {
+    position: absolute;
+    top: var(--pad);
+    right: var(--pad);
+    left: var(--pad);
+    pointer-events: none;
+  }
+
+  /* Paso 1: el calendario y, al lado, los horarios, con una línea en el
+     medio. En el celular, uno debajo del otro. */
+  .paso-dia {
+    display: grid;
+    gap: 24px;
+  }
+
+  @media (min-width: 760px) {
+    .paso-dia {
+      grid-template-columns: minmax(0, 1fr) 280px;
+      column-gap: 28px;
+    }
+
+    .horas {
+      padding-left: 28px;
+      border-left: 1px solid var(--line);
+    }
+  }
+
+  @media (max-width: 759px) {
+    .horas {
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  .cal {
+    width: 100%;
+    max-width: 440px;
+    justify-self: center;
+  }
+
+  .cal-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  .cal-mes {
+    flex: 1;
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .cal-mes::first-letter {
+    text-transform: uppercase;
+  }
+
+  .cal-nav {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--fg);
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      opacity 0.2s ease;
+  }
+
+  .cal-nav svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .cal-nav:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+  }
+
+  .cal-nav:disabled {
+    opacity: 0.25;
+    cursor: default;
+  }
+
+  .cal-semana,
+  .cal-dias {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .cal-semana {
+    padding: 6px 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .cal-dias {
+    gap: 4px 0;
+  }
+
+  /* Los días con lugar, en azul suave; el elegido, en lima como el botón
+     principal; hoy, con un aro. Los demás, apagados. */
+  .cal-dia {
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: 100%;
+    max-width: 48px;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: color-mix(in oklab, var(--fg) 28%, transparent);
+    font: inherit;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      transform 0.25s var(--spring);
+  }
+
+  .cal-dia.is-fuera {
+    color: color-mix(in oklab, var(--fg) 12%, transparent);
+  }
+
+  .cal-dia.is-libre {
+    background: color-mix(in oklab, var(--azul) 16%, transparent);
+    color: var(--fg);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .cal-dia.is-libre:hover {
+    background: color-mix(in oklab, var(--azul) 30%, transparent);
+  }
+
+  .cal-dia.is-libre:active {
+    transform: scale(0.9);
+    transition-duration: 0.08s;
+  }
+
+  .cal-dia[aria-current="date"] {
+    box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--azul) 70%, transparent);
+  }
+
+  .cal-dia[aria-pressed="true"],
+  .cal-dia[aria-pressed="true"]:hover {
+    background: var(--lima);
+    color: var(--verde-oscuro);
+  }
+
+  .cal-nav:focus-visible,
+  .cal-dia:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 1px;
+  }
+
+  /* Los horarios del día elegido: una columna de pastillas (en el celular,
+     varias por fila). Las arma el script: sus estilos van con :global (los
+     de Astro solo alcanzan a lo que está escrito acá arriba). */
+  .horas {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  /* En una línea (el más largo, "Segunda-feira, 30 de novembro", entra en
+     la columna): si cortara, la tarjeta crecería con ese día. */
+  .horas-dia {
+    min-height: 1.5em;
+    margin: 8px 0 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Siempre con lugar para el día que más horarios tiene (--max, --filas-3 y
+     --filas-2 los da el frontmatter): la tarjeta no cambia de alto al
+     cambiar de día. En el celular, de a tres por fila; de a uno en la
+     compu. */
+  .horas-lista {
+    --hora: 50px;
+    --hueco: 8px;
+    --filas: var(--filas-3);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--hueco);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .horas-lista:not(:empty) {
+    min-height: calc(var(--filas) * var(--hora) + (var(--filas) - 1) * var(--hueco));
+  }
+
+  /* En los celulares más angostos no entran tres "12:00 PM": de a dos. */
+  @media (max-width: 759px) {
+    @container (max-width: 269px) {
+      .horas-lista {
+        --filas: var(--filas-2);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+
+  @media (min-width: 760px) {
+    .horas-lista {
+      --filas: var(--max);
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .horas-lista :global(.hora),
+  .hora-fantasma {
+    display: block;
+    width: 100%;
+    height: var(--hora);
+    border-radius: 14px;
+  }
+
+  .horas-lista :global(.hora) {
+    padding: 0 6px;
+    white-space: nowrap;
+    border: 1px solid var(--borde);
+    background: var(--pill);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.02rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      transform 0.25s var(--spring);
+  }
+
+  .horas-lista :global(.hora:hover) {
+    border-color: color-mix(in oklab, var(--azul) 60%, transparent);
+    background: color-mix(in oklab, var(--azul) 14%, var(--bg));
+  }
+
+  .horas-lista :global(.hora:active) {
+    transform: scale(0.96);
+    transition-duration: 0.08s;
+  }
+
+  .horas-lista :global(.hora:focus-visible) {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+
+  /* Mientras cargan: pastillas vacías que brillan. */
+  .hora-fantasma {
+    background: linear-gradient(
+        100deg,
+        transparent 30%,
+        color-mix(in oklab, var(--fg) 7%, transparent) 50%,
+        transparent 70%
+      )
+      0 0 / 300% 100%,
+      var(--pill);
+  }
+
+  .horas-aviso {
+    margin: 0;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  .horas-aviso[hidden],
+  .reintentar[hidden] {
+    display: none;
+  }
+
+  .horas-lista:not(:empty) + .horas-aviso {
+    margin-top: 14px;
+  }
+
+  .reintentar {
+    align-self: flex-start;
+    margin-top: 12px;
+    padding: 8px 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .reintentar:hover {
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+  }
+
+  .horas-otro {
+    margin-top: auto;
+    padding-top: 20px;
+    color: var(--muted);
+    font-size: 0.9rem;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--muted) 45%, transparent);
+    text-underline-offset: 3px;
+    text-wrap: balance;
+    transition: color 0.15s ease;
+  }
+
+  .horas-otro:hover {
+    color: var(--fg);
+  }
+
+  @media (max-width: 759px) {
+    .horas-otro {
+      text-align: center;
+    }
+  }
+
+  /* Paso 2: lo elegido arriba y los datos, uno debajo del otro. */
+  .paso-datos {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  .elegido {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 14px 14px 18px;
+    border: 1px solid color-mix(in oklab, var(--lima) 35%, transparent);
+    border-radius: 20px;
+    background: color-mix(in oklab, var(--lima) 8%, var(--bg));
+    outline: none;
+  }
+
+  .elegido-icono {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--lima);
+  }
+
+  .elegido-texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.35;
+  }
+
+  .elegido-dia {
+    font-weight: 700;
+  }
+
+  .elegido-hora {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cambiar {
+    flex: none;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .cambiar:hover {
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+  }
+
+  .cambiar:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+
+  /* Las cajas para escribir, como las del formulario de contacto: el
+     texto de ayuda adentro, que al tocar sube arriba a la izquierda, más
+     chico; escribiendo, un marco azul. */
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .etiqueta {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .opcional {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .caja {
+    width: 100%;
+    min-height: 60px;
+    padding: 24px 20px 8px;
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    background: var(--pill);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.05rem;
+    caret-color: var(--lima);
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .caja:focus {
+    outline: none;
+    border-color: var(--azul);
+    box-shadow: inset 0 0 0 1px var(--azul);
+  }
+
+  .detalles {
+    display: block;
+    min-height: 7.5em;
+    padding-top: 30px;
+    padding-bottom: 12px;
+    line-height: 1.55;
+    resize: vertical;
+  }
+
+  .flotante {
+    position: relative;
+    display: block;
+  }
+
+  .flota {
+    position: absolute;
+    top: 0;
+    left: 21px;
+    right: 21px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 1.05rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transform-origin: left top;
+    translate: 0 19px;
+    transition:
+      translate 0.22s var(--ease),
+      scale 0.22s var(--ease);
+  }
+
+  .flotante:has(.detalles) .flota {
+    translate: 0 16px;
+  }
+
+  .flotante:focus-within .flota,
+  .flotante:has(.caja:not(:placeholder-shown)) .flota {
+    right: calc(21px - (100% - 42px) / 3);
+    translate: 0 9px;
+    scale: 0.75;
+  }
+
+  /* Lo que falta al confirmar: el borde y el label en rojo y, al lado,
+     entre paréntesis, qué poner. */
+  .falta {
+    display: none;
+    font-weight: 500;
+  }
+
+  .is-falta .falta {
+    display: inline;
+  }
+
+  .is-falta .etiqueta {
+    color: var(--rojo);
+  }
+
+  .caja[aria-invalid="true"] {
+    border-color: var(--rojo);
+  }
+
+  .caja[aria-invalid="true"]:focus {
+    box-shadow: inset 0 0 0 1px var(--rojo);
+  }
+
+  /* Para los robots: fuera de la vista y de la lectura. */
+  .trampa {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    clip-path: inset(50%);
+  }
+
+  .error {
+    margin: -6px 0 0;
+    padding-left: 20px;
+    color: var(--rojo);
+    font-size: 0.9rem;
+  }
+
+  .error[hidden] {
+    display: none;
+  }
+
+  /* "Confirmar meet": pastilla lima a todo el ancho, como "Enviar" en el
+     formulario de contacto, con el logo de Meet. */
+  .confirmar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 60px;
+    margin-top: 2px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 0.3s ease,
+      transform 0.25s var(--spring);
+  }
+
+  .confirmar svg {
+    flex: none;
+    width: 24px;
+    height: 24px;
+  }
+
+  .confirmar:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  @media (hover: hover) {
+    .confirmar:hover {
+      transform: scale(0.98);
+    }
+  }
+
+  .confirmar:active {
+    transform: scale(0.95);
+    transition-duration: 0.08s;
+  }
+
+  .confirmar:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+
+  .confirmar:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  /* Agendado: tilde lima, título, cuándo y a qué correo fue la invitación,
+     y el link del Meet. */
+  .hecho {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(16px, 4vw, 40px) 8px;
+    text-align: center;
+  }
+
+  .hecho-check {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+  }
+
+  .hecho-check svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hecho-titulo {
+    margin: 22px 0 0;
+    font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+    outline: none;
+  }
+
+  .punto {
+    color: var(--lima);
+  }
+
+  .hecho-cuando {
+    margin: 14px 0 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hecho-texto {
+    max-width: 36ch;
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 1.05rem;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .hecho-meet {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 24px;
+    padding: 12px 22px 12px 18px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--fg);
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .hecho-meet[hidden] {
+    display: none;
+  }
+
+  .hecho-meet svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--lima);
+  }
+
+  .hecho-meet:hover {
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+  }
+
+  .hecho-meet:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .agenda-prueba {
+    max-width: 820px;
+    margin: 16px auto 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .agenda-prueba[hidden] {
+    display: none;
+  }
+
+  /* Entrada: el título y la descripción con los efectos de la portada; los
+     datos y la tarjeta suben después. Los días con lugar se prenden de a
+     uno y los horarios entran en cascada cada vez que cambia el día. */
+  @media (prefers-reduced-motion: no-preference) {
+    .agenda-datos li {
+      animation: subir 0.7s var(--ease) calc(0.55s + var(--i) * 0.07s) backwards;
+    }
+
+    .tarjeta {
+      animation: subir 0.8s var(--ease) 0.7s backwards;
+    }
+
+    .hora-fantasma {
+      animation: brillo 1.4s ease-in-out infinite;
+      animation-delay: calc(var(--i) * 0.12s);
+    }
+
+    .is-cargada .cal-dia.is-libre {
+      animation: prender 0.5s var(--ease) backwards;
+    }
+
+    .horas-lista > :global(li:has(.hora)) {
+      animation: subir 0.45s var(--ease) calc(var(--i) * 0.04s) backwards;
+    }
+
+    .hecho:not([hidden]) .hecho-check {
+      animation: pop 0.6s var(--spring) 0.15s both;
+    }
+  }
+
+  @keyframes subir {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+  }
+
+  @keyframes brillo {
+    from {
+      background-position: 100% 0, 0 0;
+    }
+    to {
+      background-position: -50% 0, 0 0;
+    }
+  }
+
+  @keyframes prender {
+    from {
+      background-color: transparent;
+      color: color-mix(in oklab, var(--fg) 28%, transparent);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      transform: scale(0);
+    }
+  }
+</style>

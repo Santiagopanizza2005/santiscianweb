@@ -1,0 +1,197 @@
+---
+// Carrusel infinito con los logos de las empresas con las que trabajé. Va en
+// la portada, debajo del botón "Iniciar proyecto", al fondo de la primera
+// pantalla, y mide lo mismo que el renglón más largo del título
+// (--title-size y --title-line vienen de .hero).
+import { EMPRESAS } from "../data/empresas";
+import { idiomaDe, type Textos } from "../lib/idioma";
+
+const TITULO: Textos = {
+  es: "Empresas que confían en nosotros",
+  en: "Companies that trust us",
+  pt: "Empresas que confiam em nós",
+};
+
+// Las medidas van en veces el alto de base de un logo (--logo-h en el CSS,
+// que crece con el título). Una vuelta recorre una copia entera: los anchos de
+// los logos más los espacios (GAP, igual que --logo-gap). Avanza SPEED veces
+// el alto de base por segundo: el mismo ritmo en cualquier pantalla.
+const GAP = 2;
+const SPEED = 1.4;
+const lap = EMPRESAS.reduce((sum, e) => sum + (e.k * e.w) / e.h + GAP, 0);
+const duration = `${(lap / SPEED).toFixed(1)}s`;
+
+// width y height del <img>: un tamaño de referencia que reserva el lugar
+// justo antes de que cargue el SVG (el tamaño real lo pone el CSS).
+const logos = EMPRESAS.map((e) => {
+  const h = 28 * e.k;
+  return { ...e, width: Math.round((h * e.w) / e.h), height: Math.round(h) };
+});
+---
+
+<div class="clientes">
+  <p class="clientes-label" id="clientes-label">{TITULO[idiomaDe(Astro.url)]}</p>
+
+  <div class="logos" style={`--lap: ${duration}`}>
+    <div class="logos-track">
+      {
+        // Dos copias iguales, una al lado de la otra: la vuelta corre el ancho de
+        // una copia y vuelve a empezar sin que se note el salto. La segunda copia
+        // es solo para la vista (los lectores de pantalla leen una sola).
+        [0, 1].map((copy) => (
+          <ul
+            class="logos-list"
+            aria-labelledby={copy === 0 ? "clientes-label" : undefined}
+            aria-hidden={copy === 1 ? "true" : undefined}
+          >
+            {logos.map((l) => (
+              <li>
+                <img
+                  src={`/empresas/${l.file}`}
+                  alt={copy === 0 ? l.name : ""}
+                  width={l.width}
+                  height={l.height}
+                  style={`--k: ${l.k}`}
+                  decoding="async"
+                  draggable="false"
+                />
+              </li>
+            ))}
+          </ul>
+        ))
+      }
+    </div>
+  </div>
+</div>
+
+<style>
+  .clientes {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    /* Distancia mínima al botón, para pantallas bajas. Normalmente queda
+       mucho más abajo: al fondo de la primera pantalla (ver .hero-bottom). */
+    margin-top: 64px;
+  }
+
+  /* Una frase corta, chica y en el mismo gris de los logos: dice que son
+     clientes sin agregar más texto. */
+  .clientes-label {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .logos {
+    /* Alto de un logo apaisado común: crece con el título, entre 22 y 34px
+       (32px en una pantalla de 1440). Entre logo y logo, el doble. */
+    --logo-h: clamp(22px, var(--title-size) * 0.44, 34px);
+    --logo-gap: calc(var(--logo-h) * 2);
+    width: min(100%, var(--title-size) * var(--title-line));
+  }
+
+  .logos-track {
+    display: flex;
+    justify-content: center;
+  }
+
+  /* Sin animación (el sistema pide menos movimiento): todos los logos
+     quietos, en renglones centrados. */
+  .logos-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    row-gap: 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .logos-list[aria-hidden] {
+    display: none;
+  }
+
+  /* Medio espacio a cada lado de cada logo: entre dos logos (también entre
+     el último de una copia y el primero de la otra) queda el espacio entero. */
+  .logos-list li {
+    display: flex;
+    padding-inline: calc(var(--logo-gap) / 2);
+  }
+
+  .logos-list img {
+    display: block;
+    width: auto;
+    height: calc(var(--logo-h) * var(--k));
+    user-select: none;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* La frase y los logos aparecen después del botón, como el resto de la
+       portada. */
+    .clientes {
+      animation: logos-in 0.9s ease-out calc(var(--t-btn) + 0.8s) backwards;
+    }
+
+    /* Los bordes izquierdo y derecho se desvanecen. Arriba y abajo, aire
+       para el logo agrandado con el mouse (el más alto, Glipsa, crece
+       0,2 veces --logo-h de cada lado); el margen negativo lo compensa y
+       nada de alrededor se mueve. */
+    .logos {
+      --logos-aire: calc(var(--logo-h) * 0.3);
+      overflow: hidden;
+      padding-block: var(--logos-aire);
+      margin-block: calc(var(--logos-aire) * -1);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+      mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+    }
+
+    .logos-track {
+      justify-content: flex-start;
+      width: max-content;
+      animation: logos-lap var(--lap) linear infinite;
+    }
+
+    .logos-list,
+    .logos-list[aria-hidden] {
+      display: flex;
+      flex-wrap: nowrap;
+      flex: none;
+    }
+  }
+
+  /* Con el mouse encima se frena, con cada logo donde está. El logo de
+     abajo del mouse se agranda; los demás quedan como están. Cada logo
+     ocupa también la mitad del espacio de cada lado, así que entre dos
+     logos siempre hay uno agrandado y no parpadea. Con transform: los
+     demás no se corren de lugar. */
+  @media (hover: hover) {
+    .logos:hover .logos-track {
+      animation-play-state: paused;
+    }
+
+    .logos-track li:hover img {
+      transform: scale(1.25);
+    }
+  }
+
+  @keyframes logos-lap {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @keyframes logos-in {
+    from {
+      opacity: 0;
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+    }
+  }
+</style>

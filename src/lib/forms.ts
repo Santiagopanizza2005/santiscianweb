@@ -1,9 +1,9 @@
-// Envío de los formularios de la web (ventanas Newsletter, "Únete" y
-// Contacto) a Supabase. Las tablas y sus permisos están en supabase/setup.sql:
-// con la clave pública solo se pueden agregar filas, no leerlas.
-// Si algo falla, las funciones lanzan un error: el formulario lo muestra y
-// deja reintentar.
+// Envío del formulario de contacto a Supabase. La tabla y sus permisos están
+// en supabase/setup.sql: con la clave pública solo se pueden agregar filas,
+// no leerlas.
+// Si algo falla, lanza un error: el formulario lo muestra y deja reintentar.
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "astro:env/client";
+import type { Idioma } from "./idioma";
 
 // Inserta una fila con la API REST de Supabase (sin cargar supabase-js: con un
 // fetch alcanza). "return=minimal" pide que no devuelva la fila: la web no
@@ -24,21 +24,22 @@ async function insert(table: string, row: Record<string, string>): Promise<Respo
   });
 }
 
-export async function subscribe(email: string): Promise<void> {
-  const response = await insert("newsletter_subscribers", { email });
-  // 409: ese correo ya estaba suscripto. Para la persona es lo mismo: ya está
-  // dentro.
-  if (response.ok || response.status === 409) return;
-  throw new Error(`No se pudo suscribir (${response.status})`);
-}
-
-export interface ContactMessage {
+// Un contacto del formulario (una fila de la tabla leads): quién escribe, lo
+// que pidió y su correo o su WhatsApp, uno de los dos: por ahí se le contesta.
+// El número va con "+" y el código de país. El servicio y el presupuesto, con
+// su clave fija; la fecha, AAAA-MM-DD. El estado no se manda: arranca en
+// "nuevo" y lo cambia el admin.
+export type Lead = {
   name: string;
-  email: string;
-  message: string;
-}
+  company?: string;
+  service: string;
+  budget: string;
+  deadline: string;
+  details?: string;
+  language: Idioma;
+} & ({ email: string; whatsapp?: never } | { whatsapp: string; email?: never });
 
-export async function sendMessage(message: ContactMessage): Promise<void> {
-  const response = await insert("contact_messages", { ...message });
+export async function sendLead(lead: Lead): Promise<void> {
+  const response = await insert("leads", { ...lead } as Record<string, string>);
   if (!response.ok) throw new Error(`No se pudo enviar (${response.status})`);
 }

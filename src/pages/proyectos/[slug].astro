@@ -1,0 +1,13 @@
+---
+// La página de cada proyecto, en español: /proyectos/<slug>/. La arma
+// src/components/Caso.astro; en inglés y portugués, la misma (en
+// src/pages/en/projects y src/pages/pt/projetos).
+import Caso from "../../components/Caso.astro";
+import { PROYECTOS } from "../../data/proyectos";
+
+export const getStaticPaths = () => PROYECTOS.map((p) => ({ params: { slug: p.slug } }));
+
+const { slug } = Astro.params;
+---
+
+<Caso slug={slug} />

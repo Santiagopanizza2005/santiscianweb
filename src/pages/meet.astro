@@ -1,0 +1,21 @@
+---
+// "Agendar meet", en español: /meet/. La arma src/components/Agenda.astro;
+// en inglés y portugués es la misma (src/pages/en/meet.astro y
+// src/pages/pt/meet.astro). Los horarios los da src/pages/api/meet.ts.
+import Agenda from "../components/Agenda.astro";
+import Base from "../layouts/Base.astro";
+import { idiomaDe, type Textos } from "../lib/idioma";
+import { MEET_HREF } from "../lib/meet";
+
+const TITULO: Textos = {
+  es: "Agenda un meet · Ublyo",
+  en: "Book a Meet · Ublyo",
+  pt: "Agende um meet · Ublyo",
+};
+---
+
+<Base title={TITULO[idiomaDe(Astro.url)]} alternos={MEET_HREF}>
+  <main>
+    <Agenda />
+  </main>
+</Base>

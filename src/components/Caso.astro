@@ -1,0 +1,1147 @@
+---
+// La página de un proyecto (src/data/proyectos.ts), como una nota de blog.
+// A la izquierda, fija mientras se lee: "‹ Proyectos" (vuelve a la grilla
+// de la portada), los datos del proyecto (servicio, año, categoría, país y
+// la web de la empresa, cada uno con su ícono) y "En esta página", el índice
+// de las secciones, con un punto lima en la que se está leyendo.
+// A la derecha: el nombre de la empresa, qué es y qué hicimos, el botón a su
+// web, la pantalla con el proyecto (su captura, o mientras no haya, su
+// logo), el testimonio de la empresa si tiene, y las secciones (su texto,
+// en src/data/casos/<slug>.ts): el desafío, lo que construimos (con lo que
+// hace el agente, en una grilla) y cómo funciona (los pasos, unidos por
+// una línea).
+// Abajo de todo, a todo el ancho, "Más proyectos": algunos de los demás,
+// empezando por el siguiente, en un mosaico de tarjetas de distintos
+// anchos. Se ven dos filas; la tercera, cortada y difuminada, con el botón
+// "Ver todos los proyectos" encima (lleva a la portada, con la lista ya
+// abierta). Con el mouse encima, cada tarjeta muestra su nombre en una
+// pastilla (en celular, siempre). En celular, una tarjeta por fila.
+// En celular, una columna: los datos van debajo del resumen y el índice no
+// se muestra.
+// Íconos: Material Symbols de Google (Rounded, grosor 700), para un
+// <svg viewBox="0 -960 960 960">.
+import Base from "../layouts/Base.astro";
+import { PROYECTOS, capturaDe, casoDe, urlsDe } from "../data/proyectos";
+import { TESTIMONIOS } from "../data/testimonios";
+import { LANG, aPortada, idiomaDe, type Textos } from "../lib/idioma";
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+const idioma = idiomaDe(Astro.url);
+const i = PROYECTOS.findIndex((p) => p.slug === slug);
+const p = PROYECTOS[i];
+const caso = casoDe(p.slug);
+// Los demás proyectos, empezando por el siguiente (y al llegar al final,
+// desde el primero): así cada página muestra otros primero.
+const otros = [...PROYECTOS.slice(i + 1), ...PROYECTOS.slice(0, i)];
+// El mosaico: tres filas (la última, la difuminada). Cuántas tarjetas van
+// en cada una y cuánto ancho le toca a cada tarjeta (en proporción).
+const MOSAICO = [
+  [3, 4, 3],
+  [1, 1, 1],
+  [3, 4],
+];
+const filas: { p: (typeof PROYECTOS)[number]; peso: number }[][] = [];
+for (let k = 0, f = 0; f < MOSAICO.length && k < otros.length; f++) {
+  filas.push(otros.slice(k, k + MOSAICO[f].length).map((p, j) => ({ p, peso: MOSAICO[f][j] })));
+  k += MOSAICO[f].length;
+}
+
+const T: Textos<{
+  volver: string;
+  indice: string;
+  desafio: string;
+  solucion: string;
+  funciona: string;
+  capacidades: string;
+  visitar: string;
+  mas: string;
+  todos: string;
+  captura: string;
+  datos: string;
+}> = {
+  es: {
+    volver: "Proyectos",
+    indice: "En esta página",
+    desafio: "El desafío",
+    solucion: "Lo que construimos",
+    funciona: "Cómo funciona",
+    capacidades: "Qué hace el agente",
+    visitar: "Visitar su web",
+    mas: "Más proyectos",
+    todos: "Ver todos los proyectos",
+    captura: "Proyecto para",
+    datos: "Datos del proyecto",
+  },
+  en: {
+    volver: "Projects",
+    indice: "On this page",
+    desafio: "The challenge",
+    solucion: "What we built",
+    funciona: "How it works",
+    capacidades: "What the agent does",
+    visitar: "Visit their website",
+    mas: "More projects",
+    todos: "See all projects",
+    captura: "Project for",
+    datos: "Project details",
+  },
+  pt: {
+    volver: "Projetos",
+    indice: "Nesta página",
+    desafio: "O desafio",
+    solucion: "O que construímos",
+    funciona: "Como funciona",
+    capacidades: "O que o agente faz",
+    visitar: "Visitar o site",
+    mas: "Mais projetos",
+    todos: "Ver todos os projetos",
+    captura: "Projeto para",
+    datos: "Dados do projeto",
+  },
+};
+const t = T[idioma];
+
+// Las secciones (el id es el mismo en los tres idiomas: al cambiar de
+// idioma se sigue en la misma).
+const SECCIONES = [
+  { id: "desafio", titulo: t.desafio },
+  { id: "solucion", titulo: t.solucion },
+  { id: "funciona", titulo: t.funciona },
+];
+
+// La flecha del menú de arriba (src/components/SiteMenu.astro): apunta para
+// arriba; girada, sirve para volver y para seguir.
+const FLECHA =
+  "M480-496 340-356q-18 18-44 18t-44-18q-18-18-18-44t18-44l183-183q19-19 45-19t45 19l183 183q18 18 18 44t-18 44q-18 18-44 18t-44-18L480-496Z";
+const ICONO = {
+  // Un robot (smart_toy); el de voz, auriculares con micrófono (support_agent).
+  agente:
+    "M129-360q-50 0-85-35T9-480q0-50 35-85t85-35v-111q0-33 23.5-56.5T209-791h151q0-50 35-85t85-35q50 0 85 35t35 85h151q33 0 56.5 23.5T831-711v111q50 0 85 35t35 85q0 50-35 85t-85 35v191q0 33-23.5 56.5T751-89H209q-33 0-56.5-23.5T129-169v-191Zm287-107q19-19 19-48t-19-48.5Q397-583 368-583t-48.5 19.5Q300-544 300-515t19.5 48q19.5 19 48.5 19t48-19Zm224.5 0q19.5-19 19.5-48t-19.5-48.5Q621-583 592-583t-48 19.5Q525-544 525-515t19 48q19 19 48 19t48.5-19ZM383-280h195q19.97 0 33.49-14Q625-308 625-327.98q0-19.98-13.51-33.5Q597.97-375 578-375H382q-19.98 0-33.49 13.52Q335-347.96 335-327.98T348.8-294q13.8 14 34.2 14Zm-128 65h450v-450H255v450Zm225-225Z",
+  voz: "M480-86q-26 0-44.5-18.5T417-149q0-26 18.5-44.5T480-212h267v-285q0-106-78.5-178.5T481-748q-109 0-188.5 72.5T213-496v215q0 26-18.5 44.5T150-218h-5q-41 0-70-28t-29-69v-97q0-22 11.5-41T86-486v-9q0-80 31.5-149t85-120q53.5-51 125-80.5T480-874q81 0 152.5 29.5t125 81Q811-712 842.5-643T874-494v8q19 13 29.5 32.5T914-411v95q0 26-9.5 50T874-227v16q0 51-35 88t-86 37H480ZM340-386q-13-13-13-32t13-32q13-13 32-13t32 13q13 13 13 32t-13 32q-13 13-32 13t-32-13Zm216 0q-13-13-13-32t13-32q13-13 32-13t32 13q13 13 13 32t-13 32q-13 13-32 13t-32-13ZM253-489q-3-93 65-156t163-63q82 0 145 51.5T703-524q-78-1-148-33t-112-98q-20 65-71.5 108.5T253-489Z",
+  // Calendario (calendar_month), etiqueta (sell) y mundo (language).
+  fecha:
+    "M212-46q-53 0-89.5-36.5T86-172v-536q0-53 36.5-89.5T212-834h28v-29q0-21 15.5-36t36.5-15q21 0 36 15t15 36v29h274v-29q0-21 15.5-36t36.5-15q21 0 36 15t15 36v29h28q53 0 89.5 36.5T874-708v536q0 53-36.5 89.5T748-46H212Zm0-126h536v-388H212v388Zm0-468h536v-68H212v68Zm0 0v-68 68Zm268 248q-20.4 0-34.2-14-13.8-14-13.8-34t13.8-34q13.8-14 34.2-14 20.4 0 34.2 14 13.8 14 13.8 34t-13.8 34q-13.8 14-34.2 14Zm-194-14q-14-14-14-34t14-34q14-14 34-14t34 14q14 14 14 34t-14 34q-14 14-34 14t-34-14Zm354 14q-19 0-33.5-14T592-440q0-20 14.5-34t34-14q19.5 0 33.5 14t14 34q0 20-13.8 34T640-392ZM480-232q-20.4 0-34.2-14.5-13.8-14.5-13.8-34t13.8-33.5q13.8-14 34.2-14 20.4 0 34.2 13.8Q528-300.4 528-280q0 19-13.8 33.5T480-232Zm-194-14.5q-14-14.5-14-34t14-33.5q14-14 34-14t34 13.8q14 13.8 14 34.2 0 19-14 33.5T320-232q-20 0-34-14.5ZM640-232q-19 0-33.5-14.5t-14.5-34q0-19.5 14.5-33.5t34-14q19.5 0 33.5 13.8t14 34.2q0 19-13.8 33.5T640-232Z",
+  categoria:
+    "M878-359 601-82q-18.29 18-41.14 27Q537-46 513-46t-46.86-9Q443.29-64 425-82L83-424q-17-17-27-39.88Q46-486.76 46-512v-277q0-51.56 36.72-88.28T171-914h277q24.7 0 47.85 9.5Q519-895 536-877l342 341q19 19 28 42t9 46.9q0 23.9-9 47T878-359ZM513-172l275-275-342-341H172v275l341 341ZM269.88-632Q294-632 311-648.88q17-16.88 17-41T311.12-731q-16.88-17-41-17T229-731.12q-17 16.88-17 41T228.88-649q16.88 17 41 17ZM480-480Z",
+  sitio:
+    "M312-80.5Q233-115 174-174T80.5-312Q46-391 46-480t34.5-168Q115-727 174-786t138-93.5Q391-914 480-914t168 34.5Q727-845 786-786t93.5 138Q914-569 914-480t-34.5 168Q845-233 786-174T648-80.5Q569-46 480-46T312-80.5ZM478-173q22-34 41-72.5t31-80.5H409q12 42 29.5 80.5T478-173Zm-99-16q-20-31-31.5-66.5T327-326H215q26 48 68 84t96 53Zm199 0q54-17 97-53t69-84H632q-9 35-21.5 70.5T578-189ZM182-403h129q-3-20-4.5-38.5T305-480q0-21 1.5-39t4.5-38H182q-5 19-7.5 37.5T172-480q0 20 2.5 39t7.5 38Zm209 0h177q3-20 3.5-38.5t.5-38.5q0-21-.5-39t-3.5-38H391q-3 20-4.5 38t-1.5 39q0 20 1.5 38.5T391-403Zm257 0h128q5-19 7.5-38t2.5-39q0-21-2.5-39.5T776-557H648q2 20 3 38t1 39q0 20-1 38.5t-3 38.5Zm-16-232h112q-26-48-69-83.5T578-771q20 31 32.5 66t21.5 70Zm-223 0h141q-11-42-30-80t-42-72q-22 34-39.5 72T409-635Zm-194 0h112q9-35 20.5-70t31.5-66q-54 17-96 52.5T215-635Z",
+};
+
+const pais = new Intl.DisplayNames([LANG[idioma]], { type: "region" }).of(p.pais) ?? p.pais;
+const sitioUrl = `https://${p.sitio}/`;
+const DATOS = [
+  { icono: p.servicio.es.includes("voz") ? ICONO.voz : ICONO.agente, texto: p.servicio[idioma] },
+  { icono: ICONO.fecha, texto: p.fecha },
+  { icono: ICONO.categoria, texto: p.categoria[idioma] },
+];
+
+// El testimonio de la empresa, si tiene (en testimonios.ts la empresa puede
+// tener el nombre completo: "Surus Inversa"), en el idioma de la página, con
+// la frase destacada en azul.
+const testimonio = TESTIMONIOS.find((x) => x.company.startsWith(p.nombre));
+const cita = testimonio && testimonio.texts[idioma];
+const corte = cita && cita.highlight ? cita.text.indexOf(cita.highlight) : -1;
+const partes =
+  cita && corte >= 0
+    ? [cita.text.slice(0, corte), cita.highlight, cita.text.slice(corte + cita.highlight.length)]
+    : cita
+      ? [cita.text, "", ""]
+      : null;
+---
+
+<Base title={`${p.nombre} · Ublyo`} alternos={urlsDe(p)}>
+  <main>
+    <div class="caso">
+      <aside class="caso-lado">
+        <a class="caso-volver" href={aPortada(Astro.url, "#proyectos")}>
+          <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d={FLECHA}></path>
+          </svg>
+          {t.volver}
+        </a>
+
+        <ul class="caso-datos" aria-label={t.datos}>
+          {
+            DATOS.map((d) => (
+              <li>
+                <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+                  <path fill="currentColor" d={d.icono} />
+                </svg>
+                {d.texto}
+              </li>
+            ))
+          }
+          <li>
+            <img class="caso-bandera" src={`/banderas/${p.pais.toLowerCase()}.svg`} alt="" width="20" height="14" />
+            {pais}
+          </li>
+          <li>
+            <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+              <path fill="currentColor" d={ICONO.sitio}></path>
+            </svg>
+            <a class="caso-sitio" href={sitioUrl} target="_blank" rel="noopener">{p.sitio}</a>
+          </li>
+        </ul>
+
+        <nav class="caso-indice" aria-labelledby="caso-indice-titulo">
+          <p class="caso-indice-titulo" id="caso-indice-titulo">{t.indice}</p>
+          <ol>
+            {
+              SECCIONES.map((s, n) => (
+                <li>
+                  <a href={`#${s.id}`} class={n === 0 ? "is-actual" : undefined}>
+                    {s.titulo}
+                  </a>
+                </li>
+              ))
+            }
+          </ol>
+        </nav>
+      </aside>
+
+      <article class="caso-cuerpo">
+        <header class="caso-cabeza">
+          <h1 class="caso-titulo">{p.nombre}</h1>
+          <p class="caso-resumen">{p.resumen[idioma]}</p>
+
+          <!-- En celular, los datos van acá (el costado no se ve). -->
+          <ul class="caso-datos caso-datos-movil" aria-label={t.datos}>
+            {
+              DATOS.map((d) => (
+                <li>
+                  <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d={d.icono} />
+                  </svg>
+                  {d.texto}
+                </li>
+              ))
+            }
+            <li>
+              <img class="caso-bandera" src={`/banderas/${p.pais.toLowerCase()}.svg`} alt="" width="20" height="14" />
+              {pais}
+            </li>
+          </ul>
+
+          <a class="caso-visitar" href={sitioUrl} target="_blank" rel="noopener">
+            {t.visitar}
+            <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+              <path fill="currentColor" d={FLECHA}></path>
+            </svg>
+          </a>
+        </header>
+
+        <div class="caso-marco">
+          <div class="caso-pantalla fondo-proyecto">
+            {
+              p.imagen ? (
+                <img
+                  class="caso-captura"
+                  {...capturaDe(p.imagen)}
+                  sizes="(min-width: 1280px) 860px, (min-width: 1024px) 64vw, 88vw"
+                  alt={`${t.captura} ${p.nombre}`}
+                />
+              ) : p.logo ? (
+                <img class="caso-logo" src={`/proyectos/logos/${p.logo}`} alt="" />
+              ) : (
+                <span class="caso-marca" aria-hidden="true">
+                  {p.nombre}
+                </span>
+              )
+            }
+          </div>
+        </div>
+
+        {
+          testimonio && partes && (
+            <figure class="caso-cita">
+              <blockquote lang={LANG[idioma]}>
+                <p>
+                  {partes[0]}
+                  {partes[1] && <mark>{partes[1]}</mark>}
+                  {partes[2]}
+                </p>
+              </blockquote>
+              <figcaption>
+                {testimonio.photo && (
+                  <img class="caso-cita-foto" src={`/testimonios/${testimonio.photo}`} alt="" width="48" height="48" />
+                )}
+                <span>
+                  <span class="caso-cita-nombre">{testimonio.name}</span>
+                  <span class="caso-cita-cargo">
+                    {testimonio.role ? `${testimonio.role} · ${testimonio.company}` : testimonio.company}
+                  </span>
+                </span>
+              </figcaption>
+            </figure>
+          )
+        }
+
+        <section class="caso-seccion" id="desafio" aria-labelledby="desafio-titulo">
+          <h2 id="desafio-titulo">{t.desafio}</h2>
+          {caso.desafio[idioma].map((parrafo) => <p>{parrafo}</p>)}
+        </section>
+
+        <section class="caso-seccion" id="solucion" aria-labelledby="solucion-titulo">
+          <h2 id="solucion-titulo">{t.solucion}</h2>
+          {caso.solucion[idioma].map((parrafo) => <p>{parrafo}</p>)}
+
+          <h3 class="caso-sub">{t.capacidades}</h3>
+          <ul class="caso-capacidades">
+            {
+              caso.capacidades[idioma].map((c) => (
+                <li>
+                  <strong>{c.titulo}</strong>
+                  <p>{c.texto}</p>
+                </li>
+              ))
+            }
+          </ul>
+        </section>
+
+        <section class="caso-seccion" id="funciona" aria-labelledby="funciona-titulo">
+          <h2 id="funciona-titulo">{t.funciona}</h2>
+          <ol class="caso-pasos">
+            {
+              caso.pasos[idioma].map((paso, n) => (
+                <li>
+                  <span class="caso-paso-n" aria-hidden="true">
+                    {n + 1}
+                  </span>
+                  <div>
+                    <strong>{paso.titulo}</strong>
+                    <p>{paso.texto}</p>
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </section>
+
+      </article>
+    </div>
+
+    <section class="caso-mas" id="mas" aria-labelledby="mas-titulo">
+      <h2 class="mas-titulo" id="mas-titulo">{t.mas}</h2>
+
+      <div class="mas-ventana">
+        <div class="mas-grilla">
+          {
+            filas.map((fila, f) => (
+              <div class="mas-fila">
+                {fila.map(({ p: o, peso }) => (
+                  <a
+                    class="mas-card"
+                    href={urlsDe(o)[idioma]}
+                    style={`--peso:${peso}`}
+                    inert={f === MOSAICO.length - 1}
+                  >
+                    <span class="mas-pantalla fondo-proyecto">
+                      {o.imagen ? (
+                        <img
+                          class="mas-captura"
+                          {...capturaDe(o.imagen)}
+                          sizes="(min-width: 1300px) 460px, (min-width: 760px) 38vw, 86vw"
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : o.logo ? (
+                        <img class="mas-logo" src={`/proyectos/logos/${o.logo}`} alt="" loading="lazy" decoding="async" />
+                      ) : (
+                        <span class="mas-marca" aria-hidden="true">
+                          {o.nombre}
+                        </span>
+                      )}
+                    </span>
+                    <span class="mas-pastilla">
+                      {o.nombre}
+                      <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+                        <path fill="currentColor" d={FLECHA} />
+                      </svg>
+                    </span>
+                  </a>
+                ))}
+              </div>
+            ))
+          }
+        </div>
+
+        <div class="mas-fade" aria-hidden="true">
+          <div class="mas-fade-blur"></div>
+        </div>
+
+        <div class="mas-pie">
+          <a class="mas-todos" href={aPortada(Astro.url, "?todos#proyectos")}>
+            {t.todos}
+            <svg viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
+              <path fill="currentColor" d={FLECHA}></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<script>
+  // Índice: marca la sección que se está leyendo (la última cuyo título ya
+  // pasó el 40 % de la pantalla; al llegar al final, la última).
+  const enlaces = Array.from(document.querySelectorAll<HTMLAnchorElement>(".caso-indice a"));
+  const secciones = enlaces.map((a) => document.getElementById(a.hash.slice(1)));
+
+  const marcar = () => {
+    let actual = 0;
+    secciones.forEach((s, n) => {
+      if (s && s.getBoundingClientRect().top <= innerHeight * 0.4) actual = n;
+    });
+    const fin = secciones.at(-1)?.getBoundingClientRect();
+    if (fin && fin.bottom <= innerHeight) actual = secciones.length - 1;
+    enlaces.forEach((a, n) => {
+      a.classList.toggle("is-actual", n === actual);
+      if (n === actual) a.setAttribute("aria-current", "location");
+      else a.removeAttribute("aria-current");
+    });
+  };
+
+  let pendiente = false;
+  addEventListener(
+    "scroll",
+    () => {
+      if (pendiente) return;
+      pendiente = true;
+      requestAnimationFrame(() => {
+        pendiente = false;
+        marcar();
+      });
+    },
+    { passive: true },
+  );
+  marcar();
+</script>
+
+<style>
+  /* La barra fija de arriba ocupa la flecha (52px) y su margen: todo empieza
+     debajo, con aire. Lo mismo al saltar a una sección desde el índice. */
+  .caso {
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --barra: calc(max(16px, 2.5vw) + 52px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: calc(var(--barra) + clamp(32px, 5vw, 64px)) max(16px, 5vw) 0;
+  }
+
+  :global(html:has(.caso)) {
+    scroll-padding-top: calc(max(16px, 2.5vw) + 52px + 32px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:has(.caso)) {
+      scroll-behavior: smooth;
+    }
+  }
+
+  /* --- El costado. En celular, solo "‹ Proyectos". */
+  .caso-lado {
+    margin-bottom: 28px;
+  }
+
+  .caso-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: -4px;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .caso-volver svg {
+    width: 22px;
+    height: 22px;
+    rotate: -90deg;
+    transition: translate 0.25s var(--ease);
+  }
+
+  .caso-volver:hover {
+    color: var(--fg);
+  }
+
+  .caso-volver:hover svg {
+    translate: -3px 0;
+  }
+
+  .caso-lado .caso-datos,
+  .caso-indice {
+    display: none;
+  }
+
+  .caso-datos {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .caso-datos li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+  }
+
+  .caso-datos svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--muted);
+  }
+
+  .caso-bandera {
+    flex: none;
+    width: 20px;
+    height: 14px;
+    margin: 0;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--fg) 14%, transparent);
+    object-fit: cover;
+  }
+
+  .caso-sitio {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--fg) 35%, transparent);
+    text-underline-offset: 4px;
+    transition: text-decoration-color 0.15s ease;
+  }
+
+  .caso-sitio:hover {
+    text-decoration-color: var(--fg);
+  }
+
+  .caso-indice-titulo {
+    margin: 0 0 16px;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .caso-indice ol {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* La sección que se lee: en blanco, con un punto lima a la izquierda. */
+  .caso-indice a {
+    position: relative;
+    display: block;
+    padding-left: 20px;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .caso-indice a::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--lima);
+    translate: 0 -50%;
+    scale: 0;
+    transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .caso-indice a:hover,
+  .caso-indice a.is-actual {
+    color: var(--fg);
+  }
+
+  .caso-indice a.is-actual::before {
+    scale: 1;
+  }
+
+  /* En pantallas anchas: el costado a la izquierda, fijo mientras se lee. */
+  @media (min-width: 1024px) {
+    .caso {
+      grid-template-columns: minmax(200px, 250px) minmax(0, 1fr);
+      column-gap: clamp(48px, 6vw, 112px);
+    }
+
+    .caso-lado {
+      position: sticky;
+      top: calc(var(--barra) + 32px);
+      align-self: start;
+      display: grid;
+      gap: 40px;
+      margin-bottom: 0;
+      padding-top: 8px;
+    }
+
+    .caso-lado .caso-datos,
+    .caso-indice {
+      display: grid;
+    }
+
+    .caso-indice {
+      display: block;
+    }
+
+    .caso-datos-movil {
+      display: none;
+    }
+  }
+
+  /* --- La cabeza: nombre, resumen y botón. */
+  .caso-cuerpo {
+    min-width: 0;
+  }
+
+  .caso-titulo {
+    margin: 0;
+    font-size: clamp(2.75rem, 1.6rem + 4vw, 4.75rem);
+    overflow-wrap: anywhere;
+  }
+
+  .caso-resumen {
+    max-width: 62ch;
+    margin: 24px 0 0;
+    color: var(--muted);
+    font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+    line-height: 1.6;
+  }
+
+  .caso-datos-movil {
+    margin-top: 28px;
+  }
+
+  /* Como "Iniciar proyecto": píldora lima, letra verde oscuro. */
+  .caso-visitar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 52px;
+    margin-top: 32px;
+    padding: 0 18px 0 26px;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .caso-visitar svg {
+    width: 26px;
+    height: 26px;
+    rotate: 90deg;
+  }
+
+  .caso-visitar:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  .caso-visitar:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .caso-visitar:focus-visible,
+  .caso-volver:focus-visible,
+  .caso-sitio:focus-visible,
+  .caso-indice a:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  .caso-visitar:focus-visible {
+    border-radius: 999px;
+  }
+
+  /* --- La pantalla: el mismo marco finito de las tarjetas de la portada. */
+  .caso-marco {
+    --borde: 5px;
+    --radio-marco: clamp(18px, 2vw, 26px);
+    margin-top: clamp(40px, 5vw, 64px);
+    padding: var(--borde);
+    border: 1px solid var(--blanco);
+    border-radius: var(--radio-marco);
+    background: var(--blanco);
+  }
+
+  .caso-pantalla {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: calc(var(--radio-marco) - var(--borde) - 1px);
+  }
+
+  /* La pantalla del agente, entera y más chica, en el medio de su fondo. */
+  .caso-captura {
+    width: 88%;
+    height: auto;
+    border-radius: clamp(6px, 1vw, 12px);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.08),
+      0 32px 70px -20px rgb(0 0 0 / 0.6);
+  }
+
+  /* Sin pantalla, el logo de la empresa, en blanco sobre el fondo. */
+  .caso-logo {
+    width: 44%;
+    height: 34%;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
+  }
+
+  .caso-marca {
+    padding: 0 8%;
+    color: var(--fg);
+    font-family: var(--f-fun);
+    font-size: clamp(1.75rem, 1rem + 3vw, 3.5rem);
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  /* --- El testimonio: grande, con la frase clave en azul. */
+  .caso-cita {
+    max-width: 34em;
+    margin: clamp(56px, 7vw, 88px) 0 0;
+  }
+
+  .caso-cita blockquote {
+    margin: 0;
+  }
+
+  .caso-cita blockquote p {
+    margin: 0;
+    font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+    line-height: 1.45;
+  }
+
+  .caso-cita mark {
+    background: none;
+    color: var(--azul);
+  }
+
+  .caso-cita figcaption {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 28px;
+  }
+
+  .caso-cita-foto {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .caso-cita-nombre,
+  .caso-cita-cargo {
+    display: block;
+  }
+
+  .caso-cita-nombre {
+    font-weight: 600;
+  }
+
+  .caso-cita-cargo {
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  /* --- Las secciones. */
+  .caso-seccion {
+    margin-top: clamp(56px, 7vw, 96px);
+  }
+
+  .caso-seccion h2 {
+    margin: 0;
+    color: var(--azul);
+    font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  }
+
+  .caso-seccion > p,
+  .caso-seccion li p {
+    max-width: 64ch;
+    margin: 20px 0 0;
+    color: color-mix(in oklab, var(--fg) 82%, var(--bg));
+    font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+    line-height: 1.7;
+  }
+
+  /* El título de cada punto (capacidad o paso), con su texto
+     abajo, más chico. */
+  .caso-seccion li strong {
+    display: block;
+    font-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .caso-seccion li p {
+    margin: 6px 0 0;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  :where(.caso-seccion) :where(ul, ol) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Qué hace el agente: en dos columnas, cada una con una raya arriba. */
+  .caso-sub {
+    margin: clamp(40px, 5vw, 56px) 0 0;
+    font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  }
+
+  .caso-capacidades {
+    display: grid;
+    gap: 28px clamp(24px, 3vw, 40px);
+    margin-top: 24px;
+  }
+
+  .caso-capacidades li {
+    padding-top: 18px;
+    border-top: 1px solid color-mix(in oklab, var(--fg) 16%, var(--bg));
+  }
+
+  @media (min-width: 640px) {
+    .caso-capacidades {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* Cómo funciona: los pasos numerados, unidos por una línea. */
+  .caso-pasos {
+    display: grid;
+    gap: 28px;
+    margin-top: 32px;
+  }
+
+  .caso-pasos li {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+  }
+
+  .caso-pasos li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 40px;
+    bottom: -22px;
+    left: 15px;
+    width: 2px;
+    border-radius: 2px;
+    background: color-mix(in oklab, var(--lima) 28%, var(--bg));
+  }
+
+  .caso-paso-n {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .caso-pasos strong {
+    padding-top: 4px;
+  }
+
+  /* --- Más proyectos: a todo el ancho, separado de la nota. */
+  .caso-mas {
+    max-width: 1280px;
+    margin: var(--space-section) auto 0;
+    padding: 0 max(16px, 5vw) var(--space-section);
+  }
+
+  .mas-titulo {
+    margin: 0 0 28px;
+    font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  }
+
+  /* Se ven dos filas y un poco más de la mitad de la tercera. --fila es el
+     alto de una fila: en celular, el de una tarjeta (4:3, a todo el ancho);
+     en pantallas anchas, el de las filas del mosaico. */
+  .caso-mas {
+    --gap: 14px;
+    --fila: calc((100vw - 2 * max(16px, 5vw)) * 0.75);
+    --fade: calc(var(--fila) * 0.55 + var(--gap) + 8px);
+  }
+
+  .mas-ventana {
+    position: relative;
+    height: calc(var(--fila) * 2.55 + var(--gap) * 2);
+    overflow: clip;
+  }
+
+  /* Lo difuminado, como en la portada: un degradé hasta el color de la
+     página y, debajo, un desenfoque que crece hacia abajo. */
+  .mas-fade {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--fade);
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--bg) 85%, transparent) 55%, var(--bg));
+  }
+
+  .mas-fade-blur {
+    position: absolute;
+    inset: 0;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%);
+    mask-image: linear-gradient(to bottom, transparent, #000 70%);
+  }
+
+  /* El botón, encima de lo difuminado: como "Ver los N proyectos" de la
+     portada (lima, como "Iniciar proyecto"). */
+  .mas-pie {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--fade) * 0.45 - 26px);
+    left: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+  }
+
+  .mas-todos {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 52px;
+    padding: 0 18px 0 26px;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .mas-todos svg {
+    width: 26px;
+    height: 26px;
+    rotate: 90deg;
+  }
+
+  .mas-todos:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  .mas-todos:active {
+    transform: scale(0.92);
+    transition-duration: 0.08s;
+  }
+
+  .mas-grilla,
+  .mas-fila {
+    display: grid;
+    gap: var(--gap);
+  }
+
+  /* En celular, una debajo de la otra: con la primera fila del mosaico
+     alcanza (dos tarjetas y la tercera difuminada); las demás no van. */
+  @media (max-width: 759.98px) {
+    .mas-fila + .mas-fila {
+      display: none;
+    }
+  }
+
+  .mas-card {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 3;
+    padding: 5px;
+    border: 1px solid var(--blanco);
+    border-radius: 22px;
+    background: var(--blanco);
+    color: var(--fg);
+    text-decoration: none;
+  }
+
+  /* En pantallas anchas, filas de un mismo alto: cada tarjeta, el ancho que
+     le toca (--peso). */
+  @media (min-width: 760px) {
+    .caso-mas {
+      --fila: clamp(220px, 140px + 14vw, 330px);
+    }
+
+    .mas-fila {
+      display: flex;
+      height: var(--fila);
+    }
+
+    .mas-card {
+      flex: var(--peso) 1 0;
+      min-width: 0;
+      aspect-ratio: auto;
+    }
+  }
+
+  .mas-pantalla {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 16px;
+  }
+
+  .mas-pantalla > * {
+    transition: scale 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Como en la portada: la pantalla entera y más chica, en el medio. */
+  .mas-captura {
+    width: 86%;
+    height: auto;
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.08),
+      0 20px 44px -14px rgb(0 0 0 / 0.55);
+  }
+
+  /* Sin pantalla, el logo de la empresa, en blanco sobre el fondo. */
+  .mas-logo {
+    width: 50%;
+    height: 38%;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
+  }
+
+  .mas-marca {
+    padding: 0 8%;
+    color: var(--fg);
+    font-family: var(--f-fun);
+    font-size: clamp(1.4rem, 1rem + 1.4vw, 2.2rem);
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  /* El nombre: una pastilla oscura abajo a la izquierda, que aparece con el
+     mouse encima. */
+  .mas-pastilla {
+    position: absolute;
+    bottom: 18px;
+    left: 18px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: calc(100% - 36px);
+    padding: 7px 8px 7px 15px;
+    border-radius: 999px;
+    background: color-mix(in oklab, #0a0a0a 82%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    translate: 0 6px;
+    transition:
+      opacity 0.25s ease,
+      translate 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mas-pastilla svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    rotate: 90deg;
+  }
+
+  .mas-card:hover .mas-pantalla > * {
+    scale: 1.04;
+  }
+
+  .mas-card:hover .mas-pastilla,
+  .mas-card:focus-visible .mas-pastilla {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  /* Sin mouse (celular), el nombre siempre a la vista. */
+  @media (hover: none) {
+    .mas-pastilla {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  .mas-card:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .mas-todos:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  /* Entrada: la cabeza, la pantalla y el costado suben al cargar. */
+  @media (prefers-reduced-motion: no-preference) {
+    .caso-lado,
+    .caso-titulo,
+    .caso-resumen,
+    .caso-datos-movil,
+    .caso-visitar,
+    .caso-marco {
+      animation: sube 0.8s var(--ease) backwards;
+    }
+
+    .caso-resumen {
+      animation-delay: 0.08s;
+    }
+
+    .caso-datos-movil {
+      animation-delay: 0.14s;
+    }
+
+    .caso-visitar {
+      animation-delay: 0.18s;
+    }
+
+    .caso-marco {
+      animation-delay: 0.28s;
+    }
+  }
+</style>

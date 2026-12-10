@@ -1,7 +1,8 @@
 ---
-// Logo de la comunidad: </> con "<" y "/" en azul y ">" en lima.
+// Logo: "u." con la u en azul y el punto en lima, sin fondo.
 // Va sobre fondo oscuro: el lima casi no se ve sobre claro.
-// El mismo dibujo está en public/logo.svg y, con fondo, en public/favicon.svg.
+// El mismo dibujo está en public/favicon.svg y, con el cuadrado oscuro, en
+// public/logo.svg.
 interface Props {
   /** Ancho en px (o cualquier medida CSS). El alto sale solo. */
   size?: number | string;
@@ -10,39 +11,37 @@ interface Props {
   class?: string;
 }
 
-const { size = 48, label = "Santi Scian", class: className } = Astro.props;
+const { size = 48, label = "Ublyo", class: className } = Astro.props;
 const width = typeof size === "number" ? `${size}px` : size;
 ---
 
 <svg
   class:list={["logo", className]}
-  viewBox="0 0 160 120"
+  viewBox="0 0 83.7 60"
   style={`width:${width}`}
   role={label ? "img" : undefined}
   aria-label={label || undefined}
   aria-hidden={label ? undefined : "true"}
   focusable="false"
 >
-  <path class="azul" d="M47 23 10 60l37 37"></path>
-  <path class="azul" d="M89 12 71 108"></path>
-  <path class="lima" d="m113 23 37 37-37 37"></path>
+  <path
+    class="azul"
+    d="M0 9.5A9.5 9.5 0 0 1 9.5 0H18.6A5.1 5.1 0 0 1 23.7 5.1V41.3A3.7 3.7 0 0 0 31.1 41.3V9.5A9.5 9.5 0 0 1 40.6 0H49.7A5.1 5.1 0 0 1 54.8 5.1V38.5A21.5 21.5 0 0 1 33.3 60H21.5A21.5 21.5 0 0 1 0 38.5Z"
+  ></path>
+  <circle class="lima" cx="73" cy="49.3" r="10.7"></circle>
 </svg>
 
 <style>
   .logo {
     display: block;
     height: auto;
-    fill: none;
-    stroke-width: 17;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 
   .azul {
-    stroke: var(--azul);
+    fill: var(--azul);
   }
 
   .lima {
-    stroke: var(--lima);
+    fill: var(--lima);
   }
 </style>

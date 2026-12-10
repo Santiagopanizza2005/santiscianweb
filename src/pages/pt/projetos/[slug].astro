@@ -1,0 +1,13 @@
+---
+// La página de cada proyecto en portugués: la misma de
+// src/pages/proyectos/[slug].astro. Los textos salen solos en portugués por la
+// dirección (ver src/lib/idioma.ts).
+import Caso from "../../../components/Caso.astro";
+import { PROYECTOS } from "../../../data/proyectos";
+
+export const getStaticPaths = () => PROYECTOS.map((p) => ({ params: { slug: p.slug } }));
+
+const { slug } = Astro.params;
+---
+
+<Caso slug={slug} />

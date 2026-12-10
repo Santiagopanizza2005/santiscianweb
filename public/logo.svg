@@ -1,7 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 136">
   <title>Santi Scian</title>
-  <!-- "<" y "/" en azul, ">" en lima. Pensado para fondo oscuro. -->
-  <path d="M47 23 10 60l37 37" stroke="#88a7f2"/>
-  <path d="M89 12 71 108" stroke="#88a7f2"/>
-  <path d="m113 23 37 37-37 37" stroke="#ddf38a"/>
+  <!-- Cuadrado oscuro con la u azul y el punto lima en el centro. -->
+  <rect width="136" height="136" rx="12" fill="#232323"/>
+  <g transform="translate(26.15 38)">
+    <path fill="#88a7f2" d="M0 9.5A9.5 9.5 0 0 1 9.5 0H18.6A5.1 5.1 0 0 1 23.7 5.1V41.3A3.7 3.7 0 0 0 31.1 41.3V9.5A9.5 9.5 0 0 1 40.6 0H49.7A5.1 5.1 0 0 1 54.8 5.1V38.5A21.5 21.5 0 0 1 33.3 60H21.5A21.5 21.5 0 0 1 0 38.5Z"/>
+    <circle fill="#ddf38a" cx="73" cy="49.3" r="10.7"/>
+  </g>
 </svg>

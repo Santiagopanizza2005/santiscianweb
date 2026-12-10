@@ -29,3 +29,6 @@ pnpm-debug.log*
 
 # macOS metadata files created on exFAT disks
 ._*
+
+# El admin (admin/) es otro repo, privado: santiscian-admin.
+/admin/

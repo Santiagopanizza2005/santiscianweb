@@ -1,18 +1,57 @@
 ---
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteMenu from "../components/SiteMenu.astro";
+import { CLAVE_IDIOMA, INICIO, LANG, idiomaDe, type Textos } from "../lib/idioma";
 import "../styles/global.css";
 
 interface Props {
   title?: string;
+  /**
+   * Esta misma página en cada idioma: a dónde lleva el menú de idiomas (y el
+   * cambio automático al del navegador). Sin esto, a la portada de cada uno.
+   */
+  alternos?: Textos;
 }
 
-const { title = "Santiscian" } = Astro.props;
+// Título de la pestaña: el nombre del estudio y lo que hace.
+const TITULO: Textos = {
+  es: "Ublyo · Agentes de IA para empresas",
+  en: "Ublyo · AI agents for businesses",
+  pt: "Ublyo · Agentes de IA para empresas",
+};
+
+const idioma = idiomaDe(Astro.url);
+const { title = TITULO[idioma], alternos = INICIO } = Astro.props;
 ---
 
-<html lang="es">
+<html lang={LANG[idioma]}>
   <head>
     <meta charset="utf-8" />
+    <!-- Idioma: si la persona ya eligió uno en el menú, ese; si no, el
+         primero de los de su navegador que tenga la web (si no tiene
+         ninguno, inglés). Si no es el de esta página, pasa a la suya antes
+         de mostrar nada. Los buscadores no se mueven: cada idioma queda en
+         su dirección. -->
+    <script is:inline define:vars={{ actual: idioma, inicio: alternos, clave: CLAVE_IDIOMA }}>
+      let elegido = null;
+      try {
+        elegido = localStorage.getItem(clave);
+      } catch {}
+      if (!elegido || !Object.hasOwn(inicio, elegido)) {
+        if (/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) {
+          elegido = actual;
+        } else {
+          const delNavegador = navigator.languages?.length ? navigator.languages : [navigator.language];
+          elegido =
+            delNavegador.map((l) => String(l).slice(0, 2).toLowerCase()).find((l) => Object.hasOwn(inicio, l)) ??
+            "en";
+        }
+      }
+      if (elegido !== actual) {
+        document.documentElement.style.visibility = "hidden";
+        location.replace(inicio[elegido] + location.search + location.hash);
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -23,8 +62,12 @@ const { title = "Santiscian" } = Astro.props;
     <title>{title}</title>
   </head>
   <body>
-    <SiteMenu />
+    <SiteMenu alternos={alternos} />
     <slot />
-    <SiteFooter />
+    <SiteFooter alternos={alternos} />
+    <!-- Si se scrollea rápido, los efectos van más rápido (src/lib/ritmo.ts). -->
+    <script>
+      import "../lib/ritmo";
+    </script>
   </body>
 </html>

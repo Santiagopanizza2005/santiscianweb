@@ -40,6 +40,17 @@
   --f-fun: "Titan One", "Arial Black", system-ui, sans-serif;
   --f-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
+  /* Espacios: lo que va junto, cerca; lo que es otra cosa, lejos.
+     - --space-section: entre secciones distintas (portada, proyectos, proceso, testimonios,
+       pie de página). El más grande: marca que empieza otro tema.
+     - --space-title: del título de una sección a su contenido.
+     - Entre partes de un mismo grupo (las etapas entre sí, la aclaración de
+       abajo): menos que --space-title, para que se lean juntas.
+     - Adentro de un mismo bloque (nombre, días y texto de una etapa): entre
+       8 y 24px. */
+  --space-section: clamp(96px, 64px + 6vw, 168px);
+  --space-title: clamp(40px, 32px + 1.4vw, 56px);
+
   color-scheme: dark;
 }
 
@@ -103,4 +114,125 @@ h3 {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, var(--fg) 28%, transparent) transparent;
   }
+}
+
+/* Texto que aparece: los dos efectos de la portada, para usarlos igual en
+   otras secciones (las palabras las arma src/lib/palabras.ts).
+   - .palabra-mezclada (títulos): llega desde --x/--y, girada --r, más chica
+     y desenfocada, y se acomoda. Cada una espera --d; todas arrancan en
+     --t-title.
+   - .palabra-escrita (descripciones): aparece desenfocada, una detrás de
+     la otra (--i: su número). Arrancan en --t-desc.
+   En las secciones que esperan al scroll para aparecer (.is-armed), quedan
+   quietas e invisibles hasta que su parte entra en pantalla (.is-in). */
+.palabra-mezclada,
+.palabra-escrita {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .palabra-mezclada {
+    animation: texto-mezcla 0.65s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--t-title, 0s) + var(--d))
+      backwards;
+  }
+
+  .palabra-escrita {
+    animation: texto-escribe 0.45s ease-out calc(var(--t-desc, 0s) + var(--i) * 0.035s) backwards;
+  }
+
+  .is-armed :is(.palabra-mezclada, .palabra-escrita):not(.is-in *) {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes texto-mezcla {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes texto-escribe {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* Sube: un bloque aparece subiendo, desenfocado al principio. Lo usan las
+   etapas de "Cómo trabajamos" y los testimonios (cada uno con sus tiempos). */
+@keyframes sube {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+/* El fondo de los proyectos: detrás de la pantalla de cada uno, en su
+   tarjeta y en su página. El mismo para todos: el azul de la web en pliegues
+   de luz y sombra difuminados (como una tela desenfocada), con un granulado
+   encima.
+   - Los pliegues (::after): manchas alargadas, claras y oscuras, en una capa
+     más grande que el fondo, girada y desenfocada; el fondo la recorta.
+   - El granulado (::before): un ruido gris; donde es más claro aclara y donde
+     es más oscuro oscurece (hard-light).
+   Las dos capas van detrás de lo que el elemento tiene adentro, en su propio
+   contexto (isolation). */
+.fondo-proyecto {
+  --pf-brillo: color-mix(in oklab, var(--azul) 72%, var(--blanco));
+  --pf-claro: var(--azul);
+  --pf-medio: color-mix(in oklab, var(--azul) 72%, var(--azul-oscuro));
+  --pf-hondo: color-mix(in oklab, var(--azul) 36%, var(--azul-oscuro));
+  --pf-oscuro: color-mix(in oklab, var(--azul-oscuro) 80%, black);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--pf-hondo);
+}
+
+.fondo-proyecto::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(28% 20% at 70% 66%, var(--pf-brillo), transparent 78%),
+    radial-gradient(32% 21% at 60% 38%, var(--pf-oscuro), transparent 80%),
+    radial-gradient(36% 15% at 32% 58%, var(--pf-oscuro), transparent 80%),
+    radial-gradient(34% 21% at 30% 29%, var(--pf-claro), transparent 78%),
+    radial-gradient(30% 18% at 27% 80%, var(--pf-medio), transparent 78%),
+    radial-gradient(26% 18% at 80% 22%, var(--pf-medio), transparent 78%),
+    radial-gradient(32% 13% at 54% 86%, var(--pf-oscuro), transparent 80%),
+    var(--pf-hondo);
+  rotate: -12deg;
+  filter: blur(22px);
+}
+
+.fondo-proyecto::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.7' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")
+    0 0 / 200px 200px;
+  mix-blend-mode: hard-light;
+  opacity: 0.26;
 }
