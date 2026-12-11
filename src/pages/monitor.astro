@@ -1,0 +1,13 @@
+---
+// Monitor en español. La página la arma src/components/Sistema.astro; quién
+// entra, src/lib/acceso.ts. Corre en el servidor: revisa la sesión cada vez.
+import Sistema from "../components/Sistema.astro";
+import { abrir } from "../lib/acceso";
+
+export const prerender = false;
+
+const estado = await abrir(Astro);
+if (estado instanceof Response) return estado;
+---
+
+<Sistema sistema="monitor" estado={estado} />

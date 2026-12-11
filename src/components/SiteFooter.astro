@@ -97,7 +97,7 @@ const LINKS = [
           {
             SISTEMAS.map((sistema) => (
               <li>
-                <a class="footer-link con-icono" href={sistema.href || undefined}>
+                <a class="footer-link con-icono" href={sistema.href[idioma]}>
                   <svg class="footer-icono trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     {sistema.icono.map((d) => (
                       <path d={d} />

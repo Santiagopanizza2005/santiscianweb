@@ -1,6 +1,7 @@
 ---
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteMenu from "../components/SiteMenu.astro";
+import type { SistemaId } from "../data/sistemas";
 import { CLAVE_IDIOMA, INICIO, LANG, idiomaDe, type Textos } from "../lib/idioma";
 import "../styles/global.css";
 
@@ -11,6 +12,13 @@ interface Props {
    * cambio automático al del navegador). Sin esto, a la portada de cada uno.
    */
   alternos?: Textos;
+  /**
+   * Monitor y Guardia, que son para clientes: sin pie de página ni "Iniciar
+   * proyecto" arriba (queda solo el Menú).
+   */
+  paraClientes?: boolean;
+  /** En Monitor y Guardia, con sesión: cuál se ve (arriba, al lado del Menú, los dos). */
+  sistema?: SistemaId;
 }
 
 // Título de la pestaña: el nombre del estudio y lo que hace.
@@ -21,7 +29,7 @@ const TITULO: Textos = {
 };
 
 const idioma = idiomaDe(Astro.url);
-const { title = TITULO[idioma], alternos = INICIO } = Astro.props;
+const { title = TITULO[idioma], alternos = INICIO, paraClientes = false, sistema } = Astro.props;
 ---
 
 <html lang={LANG[idioma]}>
@@ -52,6 +60,34 @@ const { title = TITULO[idioma], alternos = INICIO } = Astro.props;
         location.replace(inicio[elegido] + location.search + location.hash);
       }
     </script>
+    <!-- Viniendo de otra página de la web (no al entrar ni al recargar): el
+         menú ya está arriba, no vuelve a aparecer con su animación. -->
+    <script is:inline>
+      try {
+        const [carga] = performance.getEntriesByType("navigation");
+        if (carga?.type !== "reload" && new URL(document.referrer).origin === location.origin) {
+          document.documentElement.classList.add("navegando");
+        }
+      } catch {}
+    </script>
+    <!-- Las páginas de la web se piden apenas el mouse se queda sobre un
+         link (o al tocarlo): al hacer clic ya están. Monitor y Guardia no,
+         que dependen de la sesión. -->
+    <script is:inline type="speculationrules">
+      {
+        "prefetch": [
+          {
+            "where": {
+              "and": [
+                { "href_matches": "/*" },
+                { "not": { "href_matches": ["/api/*", "/monitor/*", "/guardia/*", "/*/monitor/*", "/*/guardia/*"] } }
+              ]
+            },
+            "eagerness": "moderate"
+          }
+        ]
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -62,9 +98,9 @@ const { title = TITULO[idioma], alternos = INICIO } = Astro.props;
     <title>{title}</title>
   </head>
   <body>
-    <SiteMenu alternos={alternos} />
+    <SiteMenu alternos={alternos} sinProyecto={paraClientes} sistema={sistema} />
     <slot />
-    <SiteFooter alternos={alternos} />
+    {!paraClientes && <SiteFooter alternos={alternos} />}
     <!-- Si se scrollea rápido, los efectos van más rápido (src/lib/ritmo.ts). -->
     <script>
       import "../lib/ritmo";

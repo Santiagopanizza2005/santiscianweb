@@ -22,6 +22,14 @@
 // src/lib/agenda.ts). Si no responde, lo dice y ofrece el formulario.
 // Los textos de cada idioma van en T; los que usa el script, en
 // data-textos.
+// Con `proyecto` (la ventana "Agendar meet" de un proyecto en Monitor, en
+// src/components/AccionesProyecto.astro) es la misma agenda, sin el título
+// (la ventana tiene el suyo) y sin pedir datos: la invitación llega al
+// correo que ya tenemos del cliente y solo se escribe para qué es el meet.
+// Va contra src/pages/api/acceso/meet.ts y el meet queda con el proyecto.
+// Los horarios se cargan con la página, así la ventana abre con el
+// calendario listo; la ventana avisa al abrir ("agenda:abrir") y al cerrar
+// ("agenda:reiniciar").
 import { MAX_POR_DIA } from "../lib/agenda";
 import { MESES, SEMANA } from "../lib/fechas";
 import { aPortada, idiomaDe, type Textos } from "../lib/idioma";
@@ -36,6 +44,7 @@ const ICONOS = {
   izquierda: `<path ${TRAZO} d="m14.5 6-6 6 6 6"/>`,
   derecha: `<path ${TRAZO} d="m9.5 6 6 6-6 6"/>`,
   listo: `<path ${TRAZO} d="M5 12.5l4.5 4.5L19 7.5"/>`,
+  correo: `<rect ${TRAZO} x="3" y="5" width="18" height="14" rx="2.5"/><path ${TRAZO} d="m3.5 7.5 8.5 6 8.5-6"/>`,
   calendario: `<rect ${TRAZO} x="3.5" y="5" width="17" height="15.5" rx="3"/><path ${TRAZO} d="M8 3v4M16 3v4M3.5 10.5h17"/>`,
   reloj: `<circle ${TRAZO} cx="12" cy="12" r="8.5"/><path ${TRAZO} d="M12 7.5V12l3 2"/>`,
   // Un globo terráqueo: el huso horario.
@@ -65,6 +74,8 @@ interface TextosAgenda {
   falta: { nombre: string; correo: string };
   /** El título va con un "!" en lima al final. */
   hecho: { titulo: string; abrir: string };
+  /** Solo con `proyecto`. */
+  proyecto: { invitacion: string; titulo: { label: string; placeholder: string }; falta: string };
   cliente: {
     /** "{ciudad}": la del huso de quien mira. */
     zona: string;
@@ -78,6 +89,9 @@ interface TextosAgenda {
     hasta: string;
     /** "{correo}": el que escribió. */
     hecho: string;
+    /** Con `proyecto`: la sesión venció o no tenemos su correo. */
+    sesion: string;
+    sinCorreo: string;
   };
 }
 
@@ -99,6 +113,11 @@ const T: Textos<TextosAgenda> = {
     confirmar: "Confirmar meet",
     falta: { nombre: "(escribe tu nombre)", correo: "(escribe un correo válido)" },
     hecho: { titulo: "¡Meet agendado", abrir: "Abrir Google Meet" },
+    proyecto: {
+      invitacion: "La invitación te llega a",
+      titulo: { label: "¿Para qué es el meet?", placeholder: "Revisar avances, una duda…" },
+      falta: "(escribí para qué es)",
+    },
     cliente: {
       zona: "Hora de {ciudad}",
       cargando: "Buscando horarios…",
@@ -109,6 +128,8 @@ const T: Textos<TextosAgenda> = {
       envio: "No se pudo agendar. Inténtalo de nuevo.",
       hasta: "a",
       hecho: "Te mandamos la invitación a {correo}.",
+      sesion: "Tu sesión venció. Volvé a entrar a Monitor.",
+      sinCorreo: "No tenemos tu correo para mandarte la invitación. Dejanos una nota y lo agendamos.",
     },
   },
   en: {
@@ -128,6 +149,11 @@ const T: Textos<TextosAgenda> = {
     confirmar: "Confirm booking",
     falta: { nombre: "(enter your name)", correo: "(enter a valid email)" },
     hecho: { titulo: "You’re booked", abrir: "Open Google Meet" },
+    proyecto: {
+      invitacion: "The invitation goes to",
+      titulo: { label: "What is the Meet for?", placeholder: "Review progress, a question…" },
+      falta: "(write what it’s for)",
+    },
     cliente: {
       zona: "{ciudad} time",
       cargando: "Finding times…",
@@ -138,6 +164,8 @@ const T: Textos<TextosAgenda> = {
       envio: "We couldn’t book it. Please try again.",
       hasta: "–",
       hecho: "We sent the invite to {correo}.",
+      sesion: "Your session expired. Sign in to Monitor again.",
+      sinCorreo: "We don’t have your email to send the invite. Leave us a note and we’ll book it.",
     },
   },
   pt: {
@@ -157,6 +185,11 @@ const T: Textos<TextosAgenda> = {
     confirmar: "Confirmar meet",
     falta: { nombre: "(escreva seu nome)", correo: "(escreva um e-mail válido)" },
     hecho: { titulo: "Meet agendado", abrir: "Abrir Google Meet" },
+    proyecto: {
+      invitacion: "O convite chega em",
+      titulo: { label: "Para que é o meet?", placeholder: "Revisar o andamento, uma dúvida…" },
+      falta: "(escreva para que é)",
+    },
     cliente: {
       zona: "Horário de {ciudad}",
       cargando: "Buscando horários…",
@@ -167,10 +200,18 @@ const T: Textos<TextosAgenda> = {
       envio: "Não foi possível agendar. Tente de novo.",
       hasta: "às",
       hecho: "Enviamos o convite para {correo}.",
+      sesion: "Sua sessão expirou. Entre no Monitor de novo.",
+      sinCorreo: "Não temos seu e-mail para mandar o convite. Deixe uma nota e agendamos.",
     },
   },
 };
 
+interface Props {
+  /** El id del proyecto, en la ventana de Monitor (ver arriba). */
+  proyecto?: string;
+}
+
+const { proyecto } = Astro.props;
 const idioma = idiomaDe(Astro.url);
 const t = T[idioma];
 const tituloPalabras = palabrasMezcladas(t.titulo, 271828);
@@ -184,8 +225,15 @@ const hoy = new Date();
 const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--filas-2:${Math.ceil(MAX_POR_DIA / 2)}`;
 ---
 
-<section class="agenda" aria-labelledby="agenda-titulo" data-idioma={idioma} data-textos={JSON.stringify(t.cliente)}>
+<section
+  class:list={["agenda", { "is-proyecto": proyecto }]}
+  aria-labelledby={proyecto ? undefined : "agenda-titulo"}
+  data-idioma={idioma}
+  data-proyecto={proyecto}
+  data-textos={JSON.stringify(t.cliente)}
+>
   <header class="agenda-head">
+    {!proyecto && (<>
     <h1 class="agenda-titulo" id="agenda-titulo">
       {
         tituloPalabras.map((palabra) => (
@@ -208,6 +256,7 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
         ))
       }
     </p>
+    </>)}
     <ul class="agenda-datos">
       <li style="--i:0">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.reloj} />
@@ -255,7 +304,7 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
         </ul>
         <p class="horas-aviso" role="status" data-aviso hidden></p>
         <button type="button" class="reintentar" data-reintentar hidden>{t.cliente.reintentar}</button>
-        <a class="horas-otro" href={aPortada(Astro.url, "#contacto")}>{t.otro}</a>
+        {!proyecto && <a class="horas-otro" href={aPortada(Astro.url, "#contacto")}>{t.otro}</a>}
       </div>
     </div>
 
@@ -269,64 +318,97 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
         <button type="button" class="cambiar" data-cambiar>{t.cambiar}</button>
       </div>
 
-      <label class="campo">
-        <span class="etiqueta">{t.nombre.label} <span class="falta">{t.falta.nombre}</span></span>
-        <span class="flotante">
-          <input
-            class="caja"
-            type="text"
-            name="nombre"
-            placeholder=" "
-            autocomplete="name"
-            maxlength="100"
-            enterkeyhint="next"
-          />
-          <span class="flota" aria-hidden="true">{t.nombre.placeholder}</span>
-        </span>
-      </label>
+      {
+        proyecto ? (
+          <>
+            <p class="invitacion">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" set:html={ICONOS.correo} />
+              <span>
+                {t.proyecto.invitacion} <strong data-correo></strong>
+              </span>
+            </p>
+            <label class="campo">
+              <span class="etiqueta">
+                {t.proyecto.titulo.label} <span class="falta">{t.proyecto.falta}</span>
+              </span>
+              <span class="flotante">
+                <input
+                  class="caja"
+                  type="text"
+                  name="titulo"
+                  placeholder=" "
+                  autocomplete="off"
+                  maxlength="200"
+                  enterkeyhint="done"
+                />
+                <span class="flota" aria-hidden="true">{t.proyecto.titulo.placeholder}</span>
+              </span>
+            </label>
+          </>
+        ) : (
+          <>
+        <label class="campo">
+          <span class="etiqueta">{t.nombre.label} <span class="falta">{t.falta.nombre}</span></span>
+          <span class="flotante">
+            <input
+              class="caja"
+              type="text"
+              name="nombre"
+              placeholder=" "
+              autocomplete="name"
+              maxlength="100"
+              enterkeyhint="next"
+            />
+            <span class="flota" aria-hidden="true">{t.nombre.placeholder}</span>
+          </span>
+        </label>
 
-      <label class="campo">
-        <span class="etiqueta">{t.correo.label} <span class="falta">{t.falta.correo}</span></span>
-        <span class="flotante">
-          <input
-            class="caja"
-            type="email"
-            name="correo"
-            placeholder=" "
-            autocomplete="email"
-            maxlength="200"
-            enterkeyhint="next"
-          />
-          <span class="flota" aria-hidden="true">{t.correo.placeholder}</span>
-        </span>
-      </label>
+        <label class="campo">
+          <span class="etiqueta">{t.correo.label} <span class="falta">{t.falta.correo}</span></span>
+          <span class="flotante">
+            <input
+              class="caja"
+              type="email"
+              name="correo"
+              placeholder=" "
+              autocomplete="email"
+              maxlength="200"
+              enterkeyhint="next"
+            />
+            <span class="flota" aria-hidden="true">{t.correo.placeholder}</span>
+          </span>
+        </label>
 
-      <label class="campo">
-        <span class="etiqueta">{t.empresa.label} <span class="opcional">{t.opcional}</span></span>
-        <span class="flotante">
-          <input
-            class="caja"
-            type="text"
-            name="empresa"
-            placeholder=" "
-            autocomplete="organization"
-            maxlength="100"
-            enterkeyhint="next"
-          />
-          <span class="flota" aria-hidden="true">{t.empresa.placeholder}</span>
-        </span>
-      </label>
+        <label class="campo">
+          <span class="etiqueta">{t.empresa.label} <span class="opcional">{t.opcional}</span></span>
+          <span class="flotante">
+            <input
+              class="caja"
+              type="text"
+              name="empresa"
+              placeholder=" "
+              autocomplete="organization"
+              maxlength="100"
+              enterkeyhint="next"
+            />
+            <span class="flota" aria-hidden="true">{t.empresa.placeholder}</span>
+          </span>
+        </label>
 
-      <label class="campo">
-        <span class="etiqueta">{t.tema.label} <span class="opcional">{t.opcional}</span></span>
-        <span class="flotante">
-          <textarea class="caja detalles" name="mensaje" placeholder=" " rows="4" maxlength="2000"></textarea>
-          <span class="flota" aria-hidden="true">{t.tema.placeholder}</span>
-        </span>
-      </label>
+        <label class="campo">
+          <span class="etiqueta">{t.tema.label} <span class="opcional">{t.opcional}</span></span>
+          <span class="flotante">
+            <textarea class="caja detalles" name="mensaje" placeholder=" " rows="4" maxlength="2000"></textarea>
+            <span class="flota" aria-hidden="true">{t.tema.placeholder}</span>
+          </span>
+        </label>
+
+          </>
+        )
+      }
 
       <!-- Para los robots: las personas no lo ven (ver src/pages/api/meet.ts). -->
-      <input class="trampa" type="text" name="sitio" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      {!proyecto && <input class="trampa" type="text" name="sitio" tabindex="-1" autocomplete="off" aria-hidden="true" />}
 
       <p class="error" role="alert" data-error hidden></p>
 
@@ -368,9 +450,11 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
   if (seccion) {
     const idioma = seccion.dataset.idioma as Idioma;
     const textos = JSON.parse(seccion.dataset.textos!) as Record<
-      "zona" | "cargando" | "error" | "reintentar" | "vacio" | "ocupado" | "envio" | "hasta" | "hecho",
+      "zona" | "cargando" | "error" | "reintentar" | "vacio" | "ocupado" | "envio" | "hasta" | "hecho" | "sesion" | "sinCorreo",
       string
     >;
+    // En la ventana de un proyecto de Monitor (ver arriba).
+    const proyecto = seccion.dataset.proyecto;
     const $ = <T extends Element = HTMLElement>(selector: string) => seccion.querySelector<T>(selector)!;
     const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
     const conMouse = matchMedia("(hover: hover) and (pointer: fine)");
@@ -448,7 +532,7 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
       // Si la tarjeta quedó arriba de la pantalla (en el celular, tras
       // elegir un horario de abajo), sube hasta ella.
       const barra = parseFloat(getComputedStyle(tarjeta).scrollMarginTop) || 0;
-      if (tarjeta.getBoundingClientRect().top < barra - 8) {
+      if (!proyecto && tarjeta.getBoundingClientRect().top < barra - 8) {
         tarjeta.scrollIntoView({ block: "start", behavior: sinMovimiento.matches ? "auto" : "smooth" });
       }
     };
@@ -535,17 +619,31 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
       reintentar.hidden = !conReintento;
     };
 
+    /** A qué correo llega la invitación (con `proyecto`: el del cliente). */
+    let correoCliente = "";
+    let cargadaEl = 0;
+
     const cargar = async () => {
       horasLista.setAttribute("aria-busy", "true");
       try {
-        const respuesta = await fetch("/api/meet", { cache: "no-store" });
+        const ruta = proyecto ? `/api/acceso/meet?proyecto=${encodeURIComponent(proyecto)}` : "/api/meet";
+        const respuesta = await fetch(ruta, { cache: "no-store" });
         const datos = (await respuesta.json()) as {
           horarios?: string[];
           hasta?: string;
           duracion?: number;
           prueba?: boolean;
+          correo?: string | null;
         };
+        if (proyecto && respuesta.status === 401) throw new Error(textos.sesion);
         if (!respuesta.ok || !datos.horarios) throw new Error(String(respuesta.status));
+        if (proyecto) {
+          correoCliente = datos.correo ?? "";
+          seccion.querySelectorAll("[data-correo]").forEach((el) => (el.textContent = correoCliente));
+          // Sin correo no hay a quién mandarle la invitación: sin horarios.
+          if (!correoCliente) datos.horarios = [];
+        }
+        cargadaEl = Date.now();
         duracion.minutos = datos.duracion ?? 60;
         $("[data-prueba]").hidden = !datos.prueba;
         porDia = new Map();
@@ -563,19 +661,20 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
           horasLista.replaceChildren();
           mes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
           pintarMes();
-          avisar(textos.vacio);
+          avisar(proyecto && !correoCliente ? textos.sinCorreo : textos.vacio);
           return;
         }
         // El día que ya estaba elegido, si sigue con lugar; si no, el primero.
         elegirDia(porDia.has(elegido) ? elegido : dias[0]);
-      } catch {
+      } catch (e) {
         // Sin horarios: el calendario queda apagado (no los de una carga anterior).
         porDia = new Map();
         pintarMes();
         horasDia.textContent = "";
         horasLista.replaceChildren();
         horasLista.removeAttribute("aria-busy");
-        avisar(textos.error, true);
+        const sesion = e instanceof Error && e.message === textos.sesion;
+        avisar(sesion ? textos.sesion : textos.error, !sesion);
       }
     };
 
@@ -616,8 +715,10 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
 
     // --- Paso 2: los datos. ---
     const form = $<HTMLFormElement>("[data-paso=datos]");
-    const nombre = form.elements.namedItem("nombre") as HTMLInputElement;
-    const correo = form.elements.namedItem("correo") as HTMLInputElement;
+    const campo = (nombre: string) => form.elements.namedItem(nombre) as HTMLInputElement | null;
+    const nombre = campo("nombre");
+    const correo = campo("correo");
+    const titulo = campo("titulo");
     const confirmar = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     const error = $("[data-error]");
     const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -629,7 +730,7 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
       $("[data-elegido-dia]").textContent = diaLargo(deISO(elegido));
       $("[data-elegido-hora]").textContent = tramo(inicio);
       error.hidden = true;
-      irA("datos", conMouse.matches ? nombre : $("[data-elegido]"));
+      irA("datos", conMouse.matches ? (titulo ?? nombre)! : $("[data-elegido]"));
     });
 
     $("[data-cambiar]").addEventListener("click", () => {
@@ -638,10 +739,12 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
 
     // Lo que falta: tiembla de costado, el borde y el label en rojo y, al
     // lado del label, qué poner. Se desmarca apenas está bien.
-    const obligatorios = [
-      { control: nombre, ok: () => !!nombre.value.trim() },
-      { control: correo, ok: () => CORREO.test(correo.value.trim()) },
-    ];
+    const obligatorios = titulo
+      ? [{ control: titulo, ok: () => !!titulo.value.trim() }]
+      : [
+          { control: nombre!, ok: () => !!nombre!.value.trim() },
+          { control: correo!, ok: () => CORREO.test(correo!.value.trim()) },
+        ];
     const marcar = (control: HTMLInputElement, mal: boolean) => {
       control.setAttribute("aria-invalid", String(mal));
       control.closest(".campo")!.classList.toggle("is-falta", mal);
@@ -681,20 +784,29 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
       confirmar.setAttribute("aria-busy", "true");
       try {
         const datos = new FormData(form);
-        const respuesta = await fetch("/api/meet", {
+        const respuesta = await fetch(proyecto ? "/api/acceso/meet" : "/api/meet", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            inicio,
-            nombre: nombre.value,
-            correo: correo.value,
-            empresa: datos.get("empresa"),
-            mensaje: datos.get("mensaje"),
-            sitio: datos.get("sitio"),
-            idioma,
-            zona,
-          }),
+          body: JSON.stringify(
+            proyecto
+              ? { proyecto, inicio, titulo: titulo!.value, idioma, zona }
+              : {
+                  inicio,
+                  nombre: nombre!.value,
+                  correo: correo!.value,
+                  empresa: datos.get("empresa"),
+                  mensaje: datos.get("mensaje"),
+                  sitio: datos.get("sitio"),
+                  idioma,
+                  zona,
+                },
+          ),
         });
+        if (respuesta.status === 401 && proyecto) {
+          error.textContent = textos.sesion;
+          error.hidden = false;
+          return;
+        }
         if (respuesta.status === 409) {
           // Se ocupó mientras completaba: vuelve al calendario, ya sin ese
           // horario, y lo dice.
@@ -703,10 +815,13 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
           avisar(textos.ocupado);
           return;
         }
-        const resultado = (await respuesta.json().catch(() => ({}))) as { meet?: string | null };
+        const resultado = (await respuesta.json().catch(() => ({}))) as { meet?: string | null; correo?: string };
         if (!respuesta.ok) throw new Error(String(respuesta.status));
         $("[data-hecho-cuando]").textContent = `${diaLargo(deISO(elegido))} · ${tramo(inicio)}`;
-        $("[data-hecho-texto]").textContent = textos.hecho.replace("{correo}", correo.value.trim());
+        $("[data-hecho-texto]").textContent = textos.hecho.replace(
+          "{correo}",
+          proyecto ? (resultado.correo ?? correoCliente) : correo!.value.trim(),
+        );
         const link = $<HTMLAnchorElement>("[data-hecho-meet]");
         link.hidden = !resultado.meet;
         if (resultado.meet) link.href = resultado.meet;
@@ -718,6 +833,26 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
         confirmar.disabled = false;
         confirmar.removeAttribute("aria-busy");
       }
+    });
+
+    // La ventana de un proyecto: al abrir, si los horarios tienen más de un
+    // minuto, se vuelven a pedir (sin borrar lo que se ve); al cerrar, vuelve
+    // al calendario, sin lo que se escribió.
+    seccion.addEventListener("agenda:abrir", () => {
+      if (Date.now() - cargadaEl > 60_000) cargar();
+    });
+    seccion.addEventListener("agenda:reiniciar", () => {
+      [tarjeta, ...pasos].forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+      actual = pasos[0];
+      pasos.forEach((p) => {
+        p.classList.remove("is-saliendo");
+        p.hidden = p !== actual;
+      });
+      form.reset();
+      obligatorios.forEach((o) => marcar(o.control, false));
+      error.hidden = true;
+      avisar("");
+      cargar();
     });
 
     pintarMes();
@@ -986,6 +1121,7 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
   .cal-dia[aria-pressed="true"]:hover {
     background: var(--lima);
     color: var(--verde-oscuro);
+    box-shadow: none;
   }
 
   .cal-nav:focus-visible,
@@ -1076,9 +1212,13 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
       transform 0.25s var(--spring);
   }
 
-  .horas-lista :global(.hora:hover) {
-    border-color: color-mix(in oklab, var(--azul) 60%, transparent);
-    background: color-mix(in oklab, var(--azul) 14%, var(--bg));
+  /* Al elegirlo (y con el mouse encima), verde lleno, sin marco: como el
+     día elegido. */
+  .horas-lista :global(.hora:hover),
+  .horas-lista :global(.hora:active) {
+    border-color: transparent;
+    background: var(--lima);
+    color: var(--verde-oscuro);
   }
 
   .horas-lista :global(.hora:active) {
@@ -1507,15 +1647,70 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
     display: none;
   }
 
+  /* En la ventana de un proyecto (Monitor): la ventana es la tarjeta. Sin
+     título ni aire de página, y sin la entrada animada (la ventana tiene la
+     suya y el calendario ya está cargado al abrir). */
+  .agenda.is-proyecto {
+    padding: 0;
+  }
+
+  .is-proyecto .agenda-head {
+    margin: 16px 0 24px;
+    text-align: left;
+  }
+
+  .is-proyecto .agenda-datos {
+    justify-content: flex-start;
+    margin: 0;
+  }
+
+  .is-proyecto .tarjeta {
+    --pad: 0px;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  .is-proyecto .agenda-prueba {
+    text-align: left;
+  }
+
+  /* A qué correo llega la invitación (no se puede cambiar). */
+  .invitacion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 14px 18px;
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .invitacion svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--lima);
+  }
+
+  .invitacion strong {
+    color: var(--fg);
+  }
+
   /* Entrada: el título y la descripción con los efectos de la portada; los
      datos y la tarjeta suben después. Los días con lugar se prenden de a
      uno y los horarios entran en cascada cada vez que cambia el día. */
   @media (prefers-reduced-motion: no-preference) {
-    .agenda-datos li {
+    .agenda:not(.is-proyecto) .agenda-datos li {
       animation: subir 0.7s var(--ease) calc(0.55s + var(--i) * 0.07s) backwards;
     }
 
-    .tarjeta {
+    .agenda:not(.is-proyecto) .tarjeta {
       animation: subir 0.8s var(--ease) 0.7s backwards;
     }
 
@@ -1524,11 +1719,11 @@ const lugar = `--max:${MAX_POR_DIA};--filas-3:${Math.ceil(MAX_POR_DIA / 3)};--fi
       animation-delay: calc(var(--i) * 0.12s);
     }
 
-    .is-cargada .cal-dia.is-libre {
+    .is-cargada:not(.is-proyecto) .cal-dia.is-libre {
       animation: prender 0.5s var(--ease) backwards;
     }
 
-    .horas-lista > :global(li:has(.hora)) {
+    .agenda:not(.is-proyecto) .horas-lista > :global(li:has(.hora)) {
       animation: subir 0.45s var(--ease) calc(var(--i) * 0.04s) backwards;
     }
 

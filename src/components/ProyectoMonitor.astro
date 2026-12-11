@@ -1,0 +1,2318 @@
+---
+// Monitor: la página de un proyecto del cliente (/monitor/<id>/ y sus
+// versiones en inglés y portugués). Se llega tocando una tarjeta de Monitor.
+// Arriba, el nombre en un renglón y, a la derecha, los botones. Debajo, a
+// todo el ancho, los pasos del proyecto (en cuál está). Debajo, a la
+// izquierda, el checklist; a la derecha, los datos en crudo: cómo viene (atrasado, en tiempo, entregado…,
+// con su color), la plata (precio, extras, pagos y lo que falta pagar) y las
+// fechas, en un recuadro plano. Debajo de los dos, a todo el ancho, los
+// documentos en una fila que se desliza de costado; y después, a la
+// izquierda, el acceso de prueba (el proyecto en vivo, con su usuario y
+// contraseña) y las mejoras y cambios, si hay.
+// Qué puede ver el cliente lo decide Supabase (client_access_project en
+// admin/supabase/admin.sql); quién entra, src/lib/acceso.ts.
+import Base from "../layouts/Base.astro";
+import { SISTEMAS } from "../data/sistemas";
+import type { EstadoProyecto } from "../lib/acceso";
+import { deISO, fechaCorta } from "../lib/fechas";
+import { IDIOMAS, LANG, idiomaDe, type Textos } from "../lib/idioma";
+import { TEXTOS_MUESTRA } from "../lib/muestra";
+import AccionesProyecto from "./AccionesProyecto.astro";
+import {
+  PASOS,
+  diaEnArgentina,
+  diasHasta,
+  hoyEnArgentina,
+  plazo,
+  porcentaje,
+  textoPlazo,
+  type EstadoExtra,
+  type TipoExtra,
+} from "../lib/proyectos";
+
+interface Props {
+  estado: EstadoProyecto;
+  id: string;
+}
+
+const { estado, id } = Astro.props;
+const idioma = idiomaDe(Astro.url);
+const monitor = SISTEMAS.find((s) => s.id === "monitor")!;
+const alternos = Object.fromEntries(IDIOMAS.map((i) => [i, `${monitor.href[i]}${id}/`])) as Textos;
+
+type Estado = "atrasado" | "hoy" | "enTiempo" | "sinFecha" | "entregado" | "pausa" | "cancelado";
+
+const TEXTOS: Textos<{
+  volver: string;
+  noEsta: { titulo: string; texto: string };
+  servicio: { titulo: string; texto: string };
+  estados: Record<Estado, string>;
+  entregaEl: (fecha: string) => string;
+  entregaEra: (fecha: string) => string;
+  enMantenimiento: string;
+  pausaTexto: string;
+  sinFechaTexto: string;
+  plata: string;
+  precio: string;
+  aDefinir: string;
+  extrasUsd: string;
+  total: string;
+  pagado: string;
+  cuantosPagos: (n: number) => string;
+  faltaPagar: string;
+  pagadoCompleto: string;
+  pagos: string;
+  mantenimiento: string;
+  porMes: (monto: string) => string;
+  fechas: string;
+  inicio: string;
+  entrega: string;
+  duracion: string;
+  dias: (n: number) => string;
+  mantenimientoDesde: string;
+  actualizado: string;
+  extras: string;
+  tipos: Record<TipoExtra, string>;
+  estadosExtra: Record<EstadoExtra, string>;
+  hasta: (fecha: string) => string;
+  acceso: string;
+  accesoIntro: string;
+  pasos: string[];
+  pasosLabel: string;
+  checklist: string;
+  /** "3 de 8": cuántas tareas van hechas de todas. */
+  de: string;
+  actual: string;
+  hecha: string;
+  pendiente: string;
+  documentos: string;
+  anteriores: string;
+  siguientes: string;
+  direccion: string;
+  usuario: string;
+  clave: string;
+  abrir: string;
+  copiar: string;
+  copiado: string;
+  mostrar: string;
+  ocultar: string;
+}> = {
+  es: {
+    volver: "Tus proyectos",
+    noEsta: {
+      titulo: "No encontramos ese proyecto",
+      texto: "Puede que el enlace esté mal o que el proyecto no sea de esta cuenta.",
+    },
+    servicio: { titulo: "No pudimos cargar el proyecto", texto: "Probá de nuevo en un rato." },
+    estados: {
+      atrasado: "Atrasado",
+      hoy: "Se entrega hoy",
+      enTiempo: "En tiempo",
+      sinFecha: "En curso",
+      entregado: "Entregado",
+      pausa: "En pausa",
+      cancelado: "Cancelado",
+    },
+    entregaEl: (f) => `Entrega: ${f}`,
+    entregaEra: (f) => `La entrega era el ${f}`,
+    enMantenimiento: "En mantenimiento",
+    pausaTexto: "Mientras está en pausa, el plazo no corre.",
+    sinFechaTexto: "Todavía no hay fecha de entrega.",
+    plata: "Precio y pagos",
+    precio: "Precio",
+    aDefinir: "A definir",
+    extrasUsd: "Extras",
+    total: "Total",
+    pagado: "Pagado",
+    cuantosPagos: (n) => (n === 1 ? "1 pago" : `${n} pagos`),
+    faltaPagar: "Falta pagar",
+    pagadoCompleto: "Todo pago",
+    pagos: "Pagos",
+    mantenimiento: "Mantenimiento",
+    porMes: (m) => `${m} por mes`,
+    fechas: "Fechas",
+    inicio: "Inicio",
+    entrega: "Entrega",
+    duracion: "Duración",
+    dias: (n) => (n === 1 ? "1 día" : `${n} días`),
+    mantenimientoDesde: "Mantenimiento desde",
+    actualizado: "Última actualización",
+    extras: "Mejoras y cambios",
+    tipos: { mejora: "Mejora", error: "Arreglo", cambio: "Cambio", nuevo: "Nuevo", otro: "Otro" },
+    estadosExtra: { pendiente: "Pendiente", en_curso: "En curso", hecho: "Hecho" },
+    hasta: (f) => `Para el ${f}`,
+    acceso: "Acceso de prueba",
+    accesoIntro: "Para que pruebes cómo va el proyecto.",
+    pasos: ["Inicio", "Desarrollo", "Revisión", "Entrega"],
+    pasosLabel: "Etapas del proyecto",
+    checklist: "Checklist",
+    de: "de",
+    actual: "en curso",
+    hecha: "hecha",
+    pendiente: "pendiente",
+    documentos: "Documentos",
+    anteriores: "Anteriores",
+    siguientes: "Siguientes",
+    direccion: "Dirección",
+    usuario: "Usuario",
+    clave: "Contraseña",
+    abrir: "Abrir",
+    copiar: "Copiar",
+    copiado: "Copiado",
+    mostrar: "Mostrar contraseña",
+    ocultar: "Ocultar contraseña",
+  },
+  en: {
+    volver: "Your projects",
+    noEsta: {
+      titulo: "We couldn't find that project",
+      texto: "The link may be wrong, or the project may not belong to this account.",
+    },
+    servicio: { titulo: "We couldn't load the project", texto: "Please try again in a while." },
+    estados: {
+      atrasado: "Late",
+      hoy: "Due today",
+      enTiempo: "On time",
+      sinFecha: "In progress",
+      entregado: "Delivered",
+      pausa: "Paused",
+      cancelado: "Cancelled",
+    },
+    entregaEl: (f) => `Delivery: ${f}`,
+    entregaEra: (f) => `Delivery was due on ${f}`,
+    enMantenimiento: "In maintenance",
+    pausaTexto: "While it's paused, the clock stops.",
+    sinFechaTexto: "There's no delivery date yet.",
+    plata: "Price and payments",
+    precio: "Price",
+    aDefinir: "To be defined",
+    extrasUsd: "Extras",
+    total: "Total",
+    pagado: "Paid",
+    cuantosPagos: (n) => (n === 1 ? "1 payment" : `${n} payments`),
+    faltaPagar: "Left to pay",
+    pagadoCompleto: "Paid in full",
+    pagos: "Payments",
+    mantenimiento: "Maintenance",
+    porMes: (m) => `${m} a month`,
+    fechas: "Dates",
+    inicio: "Start",
+    entrega: "Delivery",
+    duracion: "Length",
+    dias: (n) => (n === 1 ? "1 day" : `${n} days`),
+    mantenimientoDesde: "Maintenance since",
+    actualizado: "Last updated",
+    extras: "Improvements and changes",
+    tipos: { mejora: "Improvement", error: "Fix", cambio: "Change", nuevo: "New", otro: "Other" },
+    estadosExtra: { pendiente: "Pending", en_curso: "In progress", hecho: "Done" },
+    hasta: (f) => `Due ${f}`,
+    acceso: "Test access",
+    accesoIntro: "So you can try how the project is coming along.",
+    pasos: ["Kickoff", "Development", "Review", "Delivery"],
+    pasosLabel: "Project stages",
+    checklist: "Checklist",
+    de: "of",
+    actual: "in progress",
+    hecha: "done",
+    pendiente: "pending",
+    documentos: "Documents",
+    anteriores: "Previous",
+    siguientes: "Next",
+    direccion: "Address",
+    usuario: "Username",
+    clave: "Password",
+    abrir: "Open",
+    copiar: "Copy",
+    copiado: "Copied",
+    mostrar: "Show password",
+    ocultar: "Hide password",
+  },
+  pt: {
+    volver: "Seus projetos",
+    noEsta: {
+      titulo: "Não encontramos esse projeto",
+      texto: "Pode ser que o link esteja errado ou que o projeto não seja desta conta.",
+    },
+    servicio: { titulo: "Não conseguimos carregar o projeto", texto: "Tente de novo daqui a pouco." },
+    estados: {
+      atrasado: "Atrasado",
+      hoy: "Entrega hoje",
+      enTiempo: "No prazo",
+      sinFecha: "Em andamento",
+      entregado: "Entregue",
+      pausa: "Pausado",
+      cancelado: "Cancelado",
+    },
+    entregaEl: (f) => `Entrega: ${f}`,
+    entregaEra: (f) => `A entrega era em ${f}`,
+    enMantenimiento: "Em manutenção",
+    pausaTexto: "Enquanto está pausado, o prazo não corre.",
+    sinFechaTexto: "Ainda não há data de entrega.",
+    plata: "Preço e pagamentos",
+    precio: "Preço",
+    aDefinir: "A definir",
+    extrasUsd: "Extras",
+    total: "Total",
+    pagado: "Pago",
+    cuantosPagos: (n) => (n === 1 ? "1 pagamento" : `${n} pagamentos`),
+    faltaPagar: "Falta pagar",
+    pagadoCompleto: "Tudo pago",
+    pagos: "Pagamentos",
+    mantenimiento: "Manutenção",
+    porMes: (m) => `${m} por mês`,
+    fechas: "Datas",
+    inicio: "Início",
+    entrega: "Entrega",
+    duracion: "Duração",
+    dias: (n) => (n === 1 ? "1 dia" : `${n} dias`),
+    mantenimientoDesde: "Manutenção desde",
+    actualizado: "Última atualização",
+    extras: "Melhorias e mudanças",
+    tipos: { mejora: "Melhoria", error: "Correção", cambio: "Mudança", nuevo: "Novo", otro: "Outro" },
+    estadosExtra: { pendiente: "Pendente", en_curso: "Em andamento", hecho: "Feito" },
+    hasta: (f) => `Para ${f}`,
+    acceso: "Acesso de teste",
+    accesoIntro: "Para você testar como o projeto está indo.",
+    pasos: ["Início", "Desenvolvimento", "Revisão", "Entrega"],
+    pasosLabel: "Etapas do projeto",
+    checklist: "Checklist",
+    de: "de",
+    actual: "em andamento",
+    hecha: "feita",
+    pendiente: "pendente",
+    documentos: "Documentos",
+    anteriores: "Anteriores",
+    siguientes: "Seguintes",
+    direccion: "Endereço",
+    usuario: "Usuário",
+    clave: "Senha",
+    abrir: "Abrir",
+    copiar: "Copiar",
+    copiado: "Copiado",
+    mostrar: "Mostrar senha",
+    ocultar: "Ocultar senha",
+  },
+};
+
+const t = TEXTOS[idioma];
+const p = estado.tipo === "proyecto" ? estado.proyecto : null;
+// Con la contraseña de muestra: el aviso de que todo es de ejemplo.
+const muestra = estado.tipo === "proyecto" && estado.muestra ? TEXTOS_MUESTRA[idioma] : null;
+const hoy = hoyEnArgentina();
+const fecha = (iso: string) => fechaCorta(deISO(iso.slice(0, 10)), idioma);
+const numero = new Intl.NumberFormat(LANG[idioma], { maximumFractionDigits: 2, useGrouping: "always" });
+const usd = (monto: number) => `US$ ${numero.format(monto)}`;
+
+// En qué paso está: los anteriores, hechos. En mantenimiento, todos hechos.
+// En pausa o cancelado, sin pasos (lo dice la tarjeta).
+const paso = p ? (p.etapa === "mantenimiento" ? PASOS.length - 1 : PASOS.indexOf(p.etapa)) : -1;
+const terminado = p?.etapa === "entregado" || p?.etapa === "mantenimiento";
+
+// Cómo viene, con su color: arriba de todo en la tarjeta de la derecha.
+const elPlazo = p ? plazo(p, hoy) : null;
+const como: { estado: Estado; detalle: string[] } | null = !p
+  ? null
+  : terminado
+    ? {
+        estado: "entregado",
+        detalle: [
+          ...(p.entrega ? [t.entregaEl(fecha(p.entrega))] : []),
+          ...(p.etapa === "mantenimiento" ? [t.enMantenimiento] : []),
+        ],
+      }
+    : p.etapa === "pausa"
+      ? { estado: "pausa", detalle: [t.pausaTexto] }
+      : p.etapa === "cancelado"
+        ? { estado: "cancelado", detalle: [] }
+        : !elPlazo
+          ? { estado: "sinFecha", detalle: [t.sinFechaTexto] }
+          : elPlazo.atrasado
+            ? { estado: "atrasado", detalle: [textoPlazo(elPlazo, idioma), t.entregaEra(fecha(p.entrega!))] }
+            : elPlazo.dias === 0
+              ? { estado: "hoy", detalle: [t.entregaEl(fecha(p.entrega!))] }
+              : { estado: "enTiempo", detalle: [textoPlazo(elPlazo, idioma), t.entregaEl(fecha(p.entrega!))] };
+
+// La plata: lo que falta pagar es precio + extras − pagado (como en el admin).
+const pagado = p ? p.pagos.reduce((suma, x) => suma + Number(x.monto), 0) : 0;
+const total = p && p.precio != null ? Number(p.precio) + Number(p.extras_usd) : null;
+const falta = total == null ? null : Math.max(0, total - pagado);
+const conPlata = Boolean(p && (p.precio != null || p.pagos.length > 0 || p.mantenimiento_usd));
+
+const fechas = p
+  ? [
+      { titulo: t.inicio, valor: p.inicio && fecha(p.inicio) },
+      { titulo: t.entrega, valor: p.entrega && fecha(p.entrega) },
+      {
+        titulo: t.duracion,
+        valor: p.inicio && p.entrega && diasHasta(p.entrega, p.inicio) > 0 && t.dias(diasHasta(p.entrega, p.inicio)),
+      },
+      { titulo: t.mantenimientoDesde, valor: p.mantenimiento && p.mantenimiento_desde && fecha(p.mantenimiento_desde) },
+      { titulo: t.actualizado, valor: fecha(diaEnArgentina(p.actualizado)) },
+    ].filter((f): f is { titulo: string; valor: string } => Boolean(f.valor))
+  : [];
+
+const extrasAtrasados = p ? p.extras.filter((e) => e.estado !== "hecho" && e.fin && diasHasta(e.fin, hoy) < 0) : [];
+
+// El acceso de prueba: el link, solo si es http(s) (si no tiene, https).
+const enlace = (() => {
+  if (!p?.url) return null;
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(p.url) ? p.url : `https://${p.url}`);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
+  } catch {
+    return null;
+  }
+})();
+const hayAcceso = Boolean(p && (p.url || p.usuario || p.clave));
+
+// El checklist: la primera tarea sin hacer es en la que estamos; las que
+// siguen sin hacer, las que vienen.
+const actual = p ? p.tareas.findIndex((x) => !x.hecha) : -1;
+const estadoTarea = (i: number) => (p!.tareas[i].hecha ? "hecha" : i === actual ? "actual" : "proxima");
+
+// Los documentos, en fila para deslizar: un cuadrado con una vista previa
+// (la imagen, la primera página del PDF o las primeras líneas del texto; si
+// no se puede, el ícono de un archivo) y, abajo, la extensión (con un color
+// por tipo de archivo), el nombre y, después, el peso y el día que se subió.
+const extension = (nombre: string) => /\.([a-z0-9]{1,5})$/i.exec(nombre)?.[1]?.toLowerCase() ?? "";
+const CLASE_DOC: Record<string, string> = {
+  pdf: "pdf",
+  png: "imagen",
+  jpg: "imagen",
+  jpeg: "imagen",
+  webp: "imagen",
+  gif: "imagen",
+  svg: "imagen",
+  doc: "texto",
+  docx: "texto",
+  txt: "texto",
+  md: "texto",
+  rtf: "texto",
+  xls: "planilla",
+  xlsx: "planilla",
+  csv: "planilla",
+  ppt: "presentacion",
+  pptx: "presentacion",
+  key: "presentacion",
+  zip: "comprimido",
+  rar: "comprimido",
+};
+// Qué vista previa arma el navegador (ver el script de abajo).
+const VISTA: Record<string, "imagen" | "pdf" | "texto"> = {
+  png: "imagen",
+  jpg: "imagen",
+  jpeg: "imagen",
+  webp: "imagen",
+  gif: "imagen",
+  svg: "imagen",
+  pdf: "pdf",
+  txt: "texto",
+  md: "texto",
+  csv: "texto",
+};
+const decimales = new Intl.NumberFormat(LANG[idioma], { maximumFractionDigits: 1 });
+const peso = (bytes: number | null) =>
+  bytes == null
+    ? null
+    : bytes < 1024
+      ? `${bytes} B`
+      : bytes < 1024 * 1024
+        ? `${decimales.format(Math.max(1, Math.round(bytes / 1024)))} KB`
+        : `${decimales.format(bytes / 1024 / 1024)} MB`;
+
+// Íconos de trazo (Lucide, licencia ISC), para un <svg viewBox="0 0 24 24">.
+const VOLVER = ["m15 18-6-6 6-6"];
+const ARCHIVO = ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v4a2 2 0 0 0 2 2h4"];
+const SEGUIR = ["m9 18 6-6-6-6"];
+const TILDE = ["M20 6 9 17l-5-5"];
+const AFUERA = ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"];
+const COPIAR = [
+  "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z",
+  "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+];
+const OJO = [
+  "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+  "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+];
+const OJO_TACHADO = [
+  "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+  "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+  "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+  "m2 2 20 20",
+];
+---
+
+<Base title={p ? `${p.nombre} · Monitor · Ublyo` : "Monitor · Ublyo"} alternos={alternos} paraClientes sistema="monitor">
+  <main class="pagina">
+    <div class="contenido">
+      <!-- Arriba, un solo botón para volver: la flecha y, al lado, el nombre
+           del proyecto, chico y en gris para que no se lleve la atención. -->
+      <header class="cabecera">
+        <!-- Al bajar, se acomoda a la izquierda del Menú
+             (src/lib/acople.ts). -->
+        <a
+          class:list={["volver", { "con-titulo": p && como }]}
+          href={monitor.href[idioma]}
+          title={t.volver}
+          data-acoplar="izq"
+        >
+          <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            {VOLVER.map((d) => <path d={d} />)}
+          </svg>
+          <span class="sr-only">{t.volver}:</span>
+          {
+            p && como && (
+              <h1 class="titulo">
+                <span>{p.nombre}</span>
+              </h1>
+            )
+          }
+        </a>
+        {
+          p && como && (
+            <AccionesProyecto proyecto={p.id} />
+          )
+        }
+      </header>
+
+      {
+        muestra && (
+          <p class="aviso-muestra">
+            <span class="chip-muestra">{muestra.etiqueta}</span>
+            <span>{muestra.aviso}</span>
+          </p>
+        )
+      }
+
+      {
+        !p || !como ? (
+          <section class="vacio">
+            <h1 class="vacio-titulo">{estado.tipo === "servicio" ? t.servicio.titulo : t.noEsta.titulo}</h1>
+            <p class="vacio-texto">{estado.tipo === "servicio" ? t.servicio.texto : t.noEsta.texto}</p>
+          </section>
+        ) : (
+          <>
+          {paso >= 0 && (
+            <ol class="pasos" aria-label={t.pasosLabel}>
+              {PASOS.map((_, i) => (
+                <li
+                  class:list={["paso", { "is-hecho": i < paso || (i === paso && terminado), "is-actual": i === paso }]}
+                  aria-current={i === paso ? "step" : undefined}
+                >
+                  <span class="paso-punto" aria-hidden="true">
+                    {(i < paso || (i === paso && terminado)) && (
+                      <svg class="trazo" viewBox="0 0 24 24" focusable="false">
+                        {TILDE.map((d) => (
+                          <path d={d} />
+                        ))}
+                      </svg>
+                    )}
+                  </span>
+                  <span class="paso-nombre">{t.pasos[i]}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div class="disposicion">
+            {p.tareas.length > 0 && (
+              <section class="checklist" aria-labelledby="bloque-checklist">
+                <h2 class="bloque-titulo" id="bloque-checklist">
+                  {t.checklist}{" "}
+                  <span class="bloque-cuenta">
+                    ({p.tareas.filter((x) => x.hecha).length} {t.de} {p.tareas.length})
+                  </span>
+                </h2>
+                <div class="tareas-marco">
+                <ol class="tareas">
+                  {p.tareas.map((tarea, i) => {
+                    const estado = estadoTarea(i);
+                    const siguiente = p.tareas[i + 1];
+                    // La unión con la siguiente es una línea si ya llegamos a esa.
+                    const llena = tarea.hecha && siguiente && (siguiente.hecha || i + 1 === actual);
+                    return (
+                      <li
+                        class:list={["tarea", `is-${estado}`, { "linea-llena": llena }]}
+                        aria-current={estado === "actual" ? "step" : undefined}
+                      >
+                        <span class="tarea-marca" aria-hidden="true">
+                          {tarea.hecha && (
+                            <svg class="trazo" viewBox="0 0 24 24" focusable="false">
+                              {TILDE.map((d) => (
+                                <path d={d} />
+                              ))}
+                            </svg>
+                          )}
+                        </span>
+                        <p class="tarea-texto">
+                          <span class="tarea-titulo">{tarea.titulo}</span>
+                          <span class="oculto">
+                            {" "}
+                            ({estado === "hecha" ? t.hecha : estado === "actual" ? t.actual : t.pendiente})
+                          </span>
+                          {tarea.hecha && tarea.hecha_el && (
+                            <time class="tarea-fecha" datetime={tarea.hecha_el}>
+                              {fecha(diaEnArgentina(tarea.hecha_el))}
+                            </time>
+                          )}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ol>
+                </div>
+              </section>
+            )}
+
+            <aside class="datos">
+              <div class:list={["como", `is-${como.estado}`]}>
+                <p class="como-titulo">{t.estados[como.estado]}</p>
+                {como.detalle.map((linea) => (
+                  <p class="como-detalle">{linea}</p>
+                ))}
+              </div>
+
+              {conPlata && (
+                <section class="seccion" aria-labelledby="datos-plata">
+                  <h2 class="seccion-titulo" id="datos-plata">
+                    {t.plata}
+                  </h2>
+                  <dl class="filas">
+                    <div class="fila">
+                      <dt>{t.precio}</dt>
+                      <dd>{p.precio != null ? usd(Number(p.precio)) : t.aDefinir}</dd>
+                    </div>
+                    {Number(p.extras_usd) > 0 && (
+                      <div class="fila">
+                        <dt>{t.extrasUsd}</dt>
+                        <dd>{usd(Number(p.extras_usd))}</dd>
+                      </div>
+                    )}
+                    {total != null && Number(p.extras_usd) > 0 && (
+                      <div class="fila is-fuerte">
+                        <dt>{t.total}</dt>
+                        <dd>{usd(total)}</dd>
+                      </div>
+                    )}
+                    <div class="fila">
+                      <dt>
+                        {t.pagado}
+                        {p.pagos.length > 0 && <span class="fila-nota">{t.cuantosPagos(p.pagos.length)}</span>}
+                      </dt>
+                      <dd>{usd(pagado)}</dd>
+                    </div>
+                  </dl>
+
+                  {total != null && total > 0 && (
+                    <span class="barra" aria-hidden="true">
+                      <span style={`width:${Math.min(100, porcentaje(pagado, total))}%`} />
+                    </span>
+                  )}
+
+                  {falta != null && p.etapa !== "cancelado" && (
+                    <div class:list={["falta", { "is-pagado": falta === 0 }]}>
+                      <span class="falta-titulo">{falta === 0 ? t.pagadoCompleto : t.faltaPagar}</span>
+                      {falta === 0 ? (
+                        <svg class="trazo falta-tilde" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                          {TILDE.map((d) => (
+                            <path d={d} />
+                          ))}
+                        </svg>
+                      ) : (
+                        <span class="falta-monto">{usd(falta)}</span>
+                      )}
+                    </div>
+                  )}
+
+                  {p.pagos.length > 0 && (
+                    <>
+                      <h3 class="sub-titulo">{t.pagos}</h3>
+                      <ol class="pagos">
+                        {p.pagos.map((x) => (
+                          <li class="pago">
+                            <time datetime={x.fecha}>{fecha(x.fecha)}</time>
+                            <span>{usd(Number(x.monto))}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </>
+                  )}
+
+                  {p.mantenimiento_usd != null && Number(p.mantenimiento_usd) > 0 && (
+                    <dl class="filas filas-separadas">
+                      <div class="fila">
+                        <dt>{t.mantenimiento}</dt>
+                        <dd>{t.porMes(usd(Number(p.mantenimiento_usd)))}</dd>
+                      </div>
+                    </dl>
+                  )}
+                </section>
+              )}
+
+              <section class="seccion" aria-labelledby="datos-fechas">
+                <h2 class="seccion-titulo" id="datos-fechas">
+                  {t.fechas}
+                </h2>
+                <dl class="filas">
+                  {fechas.map((f) => (
+                    <div class="fila">
+                      <dt>{f.titulo}</dt>
+                      <dd>{f.valor}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            </aside>
+
+            {p.documentos.length > 0 && (
+              <section class="documentos-bloque" aria-labelledby="bloque-documentos">
+                <div class="documentos-cabecera">
+                  <h2 class="bloque-titulo" id="bloque-documentos">
+                    {t.documentos}
+                  </h2>
+                  <div class="documentos-flechas" hidden>
+                    <button class="boton" type="button" data-desplazar="-1" aria-label={t.anteriores}>
+                      <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        {VOLVER.map((x) => (
+                          <path d={x} />
+                        ))}
+                      </svg>
+                    </button>
+                    <button class="boton" type="button" data-desplazar="1" aria-label={t.siguientes}>
+                      <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        {SEGUIR.map((x) => (
+                          <path d={x} />
+                        ))}
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <ul class="documentos">
+                  {p.documentos.map((d) => {
+                    const ext = extension(d.nombre);
+                    return (
+                      <li class="documento-item">
+                        <a
+                          class:list={["documento", `is-${CLASE_DOC[ext] ?? "otro"}`]}
+                          href={`/api/acceso/documento/${d.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={d.nombre}
+                        >
+                          <span
+                            class="documento-vista"
+                            data-vista={VISTA[ext]}
+                            data-src={`/api/acceso/documento/${d.id}`}
+                            data-peso={d.tamano ?? undefined}
+                          >
+                            <svg class="trazo documento-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              {ARCHIVO.map((x) => (
+                                <path d={x} />
+                              ))}
+                            </svg>
+                            <span class="documento-abrir" aria-hidden="true">
+                              <svg class="trazo" viewBox="0 0 24 24" focusable="false">
+                                {AFUERA.map((x) => (
+                                  <path d={x} />
+                                ))}
+                              </svg>
+                            </span>
+                          </span>
+                          <span class="documento-tipo">{ext ? ext.slice(0, 4).toUpperCase() : "DOC"}</span>
+                          <span class="documento-nombre">{d.nombre}</span>
+                          <span class="documento-datos">
+                            {[peso(d.tamano), fecha(diaEnArgentina(d.subido))].filter(Boolean).join(" · ")}
+                          </span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {(hayAcceso || p.extras.length > 0) && (
+              <div class="principal">
+                {hayAcceso && (
+                  <section class="bloque" aria-labelledby="bloque-acceso">
+                    <h2 class="bloque-titulo" id="bloque-acceso">
+                      {t.acceso}
+                    </h2>
+                    <p class="bloque-intro">{t.accesoIntro}</p>
+                    <dl class="acceso">
+                      {p.url && (
+                        <div class="dato">
+                          <dt>{t.direccion}</dt>
+                          <dd>
+                            {enlace ? (
+                              <a class="dato-valor dato-link" href={enlace} target="_blank" rel="noopener noreferrer">
+                                {p.url}
+                              </a>
+                            ) : (
+                              <span class="dato-valor">{p.url}</span>
+                            )}
+                            <span class="dato-botones">
+                              {enlace && (
+                                <a class="boton" href={enlace} target="_blank" rel="noopener noreferrer" aria-label={t.abrir}>
+                                  <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                    {AFUERA.map((d) => (
+                                      <path d={d} />
+                                    ))}
+                                  </svg>
+                                </a>
+                              )}
+                              <button class="boton" type="button" data-copiar={p.url} aria-label={t.copiar} data-listo={t.copiado}>
+                                <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                  {COPIAR.map((d) => (
+                                    <path d={d} />
+                                  ))}
+                                </svg>
+                              </button>
+                            </span>
+                          </dd>
+                        </div>
+                      )}
+                      {p.usuario && (
+                        <div class="dato">
+                          <dt>{t.usuario}</dt>
+                          <dd>
+                            <span class="dato-valor">{p.usuario}</span>
+                            <span class="dato-botones">
+                              <button
+                                class="boton"
+                                type="button"
+                                data-copiar={p.usuario}
+                                aria-label={t.copiar}
+                                data-listo={t.copiado}
+                              >
+                                <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                  {COPIAR.map((d) => (
+                                    <path d={d} />
+                                  ))}
+                                </svg>
+                              </button>
+                            </span>
+                          </dd>
+                        </div>
+                      )}
+                      {p.clave && (
+                        <div class="dato">
+                          <dt id="dato-clave">{t.clave}</dt>
+                          <dd>
+                            <input
+                              class="dato-valor dato-clave"
+                              type="password"
+                              value={p.clave}
+                              readonly
+                              aria-labelledby="dato-clave"
+                              autocomplete="off"
+                              spellcheck="false"
+                            />
+                            <span class="dato-botones">
+                              <button
+                                class="boton"
+                                type="button"
+                                data-ver-clave
+                                aria-pressed="false"
+                                aria-label={t.mostrar}
+                                data-mostrar={t.mostrar}
+                                data-ocultar={t.ocultar}
+                              >
+                                <svg class="trazo ojo-abierto" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                  {OJO.map((d) => (
+                                    <path d={d} />
+                                  ))}
+                                </svg>
+                                <svg class="trazo ojo-tachado" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                  {OJO_TACHADO.map((d) => (
+                                    <path d={d} />
+                                  ))}
+                                </svg>
+                              </button>
+                              <button class="boton" type="button" data-copiar-clave aria-label={t.copiar} data-listo={t.copiado}>
+                                <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                  {COPIAR.map((d) => (
+                                    <path d={d} />
+                                  ))}
+                                </svg>
+                              </button>
+                            </span>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </section>
+                )}
+
+                {p.extras.length > 0 && (
+                  <section class="bloque" aria-labelledby="bloque-extras">
+                    <h2 class="bloque-titulo" id="bloque-extras">
+                      {t.extras}
+                    </h2>
+                    <ul class="extras">
+                      {p.extras.map((e) => (
+                        <li class="extra">
+                          <span class="extra-titulo">{e.titulo}</span>
+                          <span class="extra-chips">
+                            <span class="chip">{t.tipos[e.tipo]}</span>
+                            <span class:list={["chip", `is-${e.estado}`]}>{t.estadosExtra[e.estado]}</span>
+                            {e.fin && e.estado !== "hecho" && (
+                              <span class:list={["chip", { "is-atrasado": extrasAtrasados.includes(e) }]}>
+                                {t.hasta(fecha(e.fin))}
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
+          </>
+        )
+      }
+    </div>
+  </main>
+</Base>
+
+<script>
+  // Al bajar, volver y los botones se acomodan en la barra del menú.
+  import "../lib/acople";
+
+  // Copiar la dirección, el usuario o la contraseña; el botón se pone verde
+  // y dice "Copiado" un momento.
+  const avisar = (boton: HTMLButtonElement) => {
+    const antes = boton.getAttribute("aria-label") ?? "";
+    boton.setAttribute("aria-label", boton.dataset.listo ?? antes);
+    boton.classList.add("is-copiado");
+    setTimeout(() => {
+      boton.setAttribute("aria-label", antes);
+      boton.classList.remove("is-copiado");
+    }, 1600);
+  };
+
+  for (const boton of document.querySelectorAll<HTMLButtonElement>("[data-copiar], [data-copiar-clave]")) {
+    boton.addEventListener("click", async () => {
+      const texto =
+        boton.dataset.copiar ?? boton.closest("dd")?.querySelector<HTMLInputElement>("input")?.value ?? "";
+      try {
+        await navigator.clipboard.writeText(texto);
+        avisar(boton);
+      } catch {}
+    });
+  }
+
+  // El checklist arranca mostrando la tarea en la que estamos (si hay más de
+  // las que entran, queda en el medio de la lista).
+  // Arriba y abajo, el difuminado aparece solo si hay más tareas para ese lado.
+  for (const lista of document.querySelectorAll<HTMLElement>(".tareas")) {
+    const actual = lista.querySelector<HTMLElement>(".tarea.is-actual");
+    if (actual && lista.scrollHeight > lista.clientHeight) {
+      lista.scrollTop = actual.offsetTop - (lista.clientHeight - actual.offsetHeight) / 2;
+    }
+    const marco = lista.parentElement!;
+    const bordes = () => {
+      marco.classList.toggle("hay-arriba", lista.scrollTop > 2);
+      marco.classList.toggle("hay-abajo", lista.scrollTop + lista.clientHeight < lista.scrollHeight - 2);
+    };
+    bordes();
+    lista.addEventListener("scroll", bordes, { passive: true });
+    new ResizeObserver(bordes).observe(lista);
+  }
+
+  // Los documentos se deslizan de costado. Si no entran todos, aparecen las
+  // flechas (cada una se apaga al llegar a su punta) y se esfuma el costado
+  // donde hay más.
+  for (const bloque of document.querySelectorAll<HTMLElement>(".documentos-bloque")) {
+    const fila = bloque.querySelector<HTMLElement>(".documentos")!;
+    const flechas = bloque.querySelector<HTMLElement>(".documentos-flechas")!;
+    const [atras, adelante] = flechas.querySelectorAll<HTMLButtonElement>("[data-desplazar]");
+    const acomodar = () => {
+      const resto = fila.scrollWidth - fila.clientWidth;
+      const alPrincipio = fila.scrollLeft <= 1;
+      const alFinal = fila.scrollLeft >= resto - 1;
+      flechas.hidden = resto <= 1;
+      atras.disabled = alPrincipio;
+      adelante.disabled = alFinal;
+      // Esfumar los costados donde queda algo por ver.
+      fila.classList.toggle("hay-antes", !alPrincipio);
+      fila.classList.toggle("hay-despues", !alFinal);
+    };
+    for (const boton of [atras, adelante]) {
+      boton.addEventListener("click", () => {
+        const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        fila.scrollBy({
+          left: Number(boton.dataset.desplazar) * fila.clientWidth * 0.8,
+          behavior: reducido ? "auto" : "smooth",
+        });
+      });
+    }
+    fila.addEventListener("scroll", acomodar, { passive: true });
+    new ResizeObserver(acomodar).observe(fila);
+    acomodar();
+
+    // Las vistas previas se piden cuando la tarjeta está por verse.
+    const mirar = new IntersectionObserver(
+      (entradas) => {
+        for (const entrada of entradas) {
+          if (!entrada.isIntersecting) continue;
+          mirar.unobserve(entrada.target);
+          previsualizar(entrada.target as HTMLElement);
+        }
+      },
+      { root: fila, rootMargin: "0px 300px" },
+    );
+    for (const vista of fila.querySelectorAll<HTMLElement>(".documento-vista[data-vista]")) mirar.observe(vista);
+  }
+
+  // La vista previa de un documento: va encima del ícono y, si algo falla,
+  // queda el ícono.
+  async function previsualizar(vista: HTMLElement) {
+    const src = vista.dataset.src!;
+    const poner = (contenido: HTMLElement) => {
+      contenido.classList.add("documento-previa");
+      vista.prepend(contenido);
+      vista.classList.add("con-previa");
+    };
+    // Los muy pesados no (para no bajar un archivo enorme solo por la previa).
+    if (Number(vista.dataset.peso) > 15 * 1024 * 1024) return;
+    try {
+      if (vista.dataset.vista === "imagen") {
+        const imagen = new Image();
+        imagen.alt = "";
+        imagen.decoding = "async";
+        imagen.src = src;
+        await imagen.decode();
+        poner(imagen);
+      } else if (vista.dataset.vista === "texto") {
+        poner(await primerasLineas(src));
+      } else if (vista.dataset.vista === "pdf") {
+        poner(await primeraPagina(src, vista.clientWidth));
+      }
+    } catch {}
+  }
+
+  // La primera página de un PDF, dibujada con pdf.js (se carga solo si hay
+  // algún PDF), al ancho de la tarjeta.
+  let pdfjs: Promise<typeof import("pdfjs-dist")> | undefined;
+  async function primeraPagina(src: string, ancho: number) {
+    pdfjs ??= Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]).then(
+      ([modulo, trabajador]) => {
+        modulo.GlobalWorkerOptions.workerSrc = trabajador.default;
+        return modulo;
+      },
+    );
+    const [{ getDocument }, respuesta] = await Promise.all([pdfjs, fetch(src)]);
+    if (!respuesta.ok) throw new Error();
+    const carga = getDocument({ data: new Uint8Array(await respuesta.arrayBuffer()) });
+    try {
+      const pdf = await carga.promise;
+      const pagina = await pdf.getPage(1);
+      const escala = (ancho * devicePixelRatio) / pagina.getViewport({ scale: 1 }).width;
+      const viewport = pagina.getViewport({ scale: escala });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await pagina.render({ canvas, viewport }).promise;
+      return canvas;
+    } finally {
+      carga.destroy();
+    }
+  }
+
+  // Las primeras líneas de un texto (CSV, TXT, MD): solo se leen los
+  // primeros 2 KB.
+  async function primerasLineas(src: string) {
+    const respuesta = await fetch(src);
+    if (!respuesta.ok || !respuesta.body) throw new Error();
+    const lector = respuesta.body.getReader();
+    const partes: Uint8Array[] = [];
+    let leido = 0;
+    while (leido < 2048) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      partes.push(value);
+      leido += value.length;
+    }
+    lector.cancel().catch(() => {});
+    const bytes = new Uint8Array(leido);
+    let i = 0;
+    for (const parte of partes) {
+      bytes.set(parte, i);
+      i += parte.length;
+    }
+    const texto = new TextDecoder().decode(bytes.slice(0, 2048)).split("\n").slice(0, 14).join("\n");
+    if (!texto.trim()) throw new Error();
+    const pre = document.createElement("pre");
+    pre.textContent = texto;
+    return pre;
+  }
+
+  // Ver la contraseña del proyecto.
+  for (const boton of document.querySelectorAll<HTMLButtonElement>("[data-ver-clave]")) {
+    boton.addEventListener("click", () => {
+      const caja = boton.closest("dd")!.querySelector("input")!;
+      const ver = caja.type === "password";
+      caja.type = ver ? "text" : "password";
+      boton.setAttribute("aria-pressed", String(ver));
+      boton.setAttribute("aria-label", (ver ? boton.dataset.ocultar : boton.dataset.mostrar) ?? "");
+    });
+  }
+</script>
+
+<style>
+  .pagina {
+    --barra: calc(max(16px, 2.5vw) + 52px);
+    --tarjeta: color-mix(in oklab, var(--fg) 6%, var(--bg));
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: calc(var(--barra) + clamp(24px, 4vw, 48px)) max(16px, 5vw) clamp(48px, 8vw, 96px);
+  }
+
+  .contenido {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .trazo path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* En un renglón: a la izquierda la flecha y el nombre del proyecto; a la
+     derecha, los botones (debajo, si no entran). */
+  .cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    min-width: 0;
+  }
+
+  /* Volver a la lista: la punta de la flecha y, si está, el nombre del
+     proyecto; todo es el mismo botón (el mismo fondo al pasar el mouse). */
+  .volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 40px;
+    max-width: 100%;
+    min-height: 40px;
+    margin-left: -10px;
+    padding: 0 8px;
+    border-radius: 999px;
+    text-decoration: none;
+    color: var(--muted);
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      padding 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      gap 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      min-height 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .volver svg {
+    flex: none;
+    width: 24px;
+    height: 24px;
+  }
+
+  .volver.con-titulo {
+    padding-right: 14px;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .volver:hover,
+  .volver:focus-visible {
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+    color: var(--fg);
+  }
+
+  .volver:focus-visible {
+    outline: 2px solid var(--lima);
+    outline-offset: 2px;
+  }
+
+  /* No está, o no se pudo cargar. */
+  .vacio {
+    margin-top: 16px;
+    padding: clamp(48px, 8vw, 96px) 24px;
+    border: 1px dashed var(--line);
+    border-radius: 28px;
+    text-align: center;
+  }
+
+  .vacio-titulo {
+    margin: 0;
+    font-family: var(--f-text);
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .vacio-texto {
+    margin: 6px 0 0;
+    color: var(--muted);
+  }
+
+  /* El nombre, al lado de la flecha: en el mismo gris y chico. */
+  .titulo {
+    min-width: 0;
+    margin: 0;
+    color: inherit;
+    font-family: var(--f-text);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    /* Se puede cerrar de costado (1fr → 0fr), al ir a la barra. */
+    display: grid;
+    grid-template-columns: 1fr;
+    transition:
+      grid-template-columns 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.3s ease;
+  }
+
+  .titulo > span {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* Al bajar, va a la izquierda del Menú (src/lib/acople.ts):
+     en un renglón y con fondo, para verse sobre lo que pasa por debajo; y
+     ahí se achica hasta quedar solo la flecha, redonda. */
+  .volver:global(.en-barra) {
+    max-width: none;
+    margin: 0;
+    background: color-mix(in oklab, var(--fg) 14%, var(--bg));
+    color: var(--fg);
+  }
+
+  .volver:global(.en-barra) .titulo > span,
+  .volver:global(.volviendo) .titulo > span {
+    white-space: nowrap;
+  }
+
+  .volver:global(.is-acoplado) {
+    min-height: 42px;
+    padding: 0 9px;
+    gap: 0;
+  }
+
+  .volver:global(.is-acoplado) .titulo {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+
+  .volver:global(.en-barra):hover {
+    background: color-mix(in oklab, var(--fg) 20%, var(--bg));
+  }
+
+  /* Los pasos, sin recuadro, a todo el ancho arriba del checklist y la
+     tarjeta de la derecha: un punto por paso unidos por una línea; los
+     hechos en lima. */
+  .pasos {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+    margin: clamp(28px, 4vw, 44px) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .paso {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+
+  /* La línea hasta el paso anterior. */
+  .paso + .paso::before {
+    content: "";
+    position: absolute;
+    top: 15px;
+    right: 50%;
+    width: 100%;
+    height: 2px;
+    background: var(--line);
+  }
+
+  .paso.is-hecho::before,
+  .paso.is-actual::before {
+    background: var(--lima);
+  }
+
+  .paso-punto {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--bg);
+    box-shadow: inset 0 0 0 2px var(--line);
+    color: var(--verde-oscuro);
+  }
+
+  .paso.is-actual .paso-punto {
+    box-shadow:
+      inset 0 0 0 2px var(--lima),
+      0 0 0 6px color-mix(in oklab, var(--lima) 18%, transparent);
+  }
+
+  .paso.is-actual .paso-punto::after {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--lima);
+  }
+
+  .paso.is-hecho .paso-punto {
+    background: var(--lima);
+    box-shadow: none;
+  }
+
+  .paso.is-hecho .paso-punto::after {
+    content: none;
+  }
+
+  .paso-punto svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .paso-punto svg path {
+    stroke-width: 3;
+  }
+
+  .paso-nombre {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .paso.is-hecho .paso-nombre,
+  .paso.is-actual .paso-nombre {
+    color: var(--fg);
+  }
+
+  /* Abajo de los pasos: a la izquierda el checklist y, a la derecha, los
+     datos (cómo viene, la plata y las fechas). Debajo de los dos, a todo el
+     ancho, los documentos; y después, a la izquierda, el acceso y las
+     mejoras. */
+  .disposicion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+    gap: clamp(24px, 4vw, 48px);
+    align-items: start;
+    margin-top: clamp(28px, 4vw, 44px);
+  }
+
+  .checklist,
+  .principal {
+    grid-column: 1;
+  }
+
+  .datos {
+    grid-column: 2;
+  }
+
+  .documentos-bloque {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  /* Una sola columna que no crece con los nombres largos (se cortan con …). */
+  .principal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-width: 0;
+  }
+
+  /* El acceso de prueba y las mejoras. */
+  .bloque {
+    padding: 22px 24px 24px;
+    border-radius: 24px;
+    background: var(--tarjeta);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  .bloque-titulo,
+  .seccion-titulo {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--f-text);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  /* Al lado de "Checklist", cuántas tareas van hechas: "(3 de 8)". */
+  .bloque-cuenta {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    opacity: 0.75;
+  }
+
+  /* Modo muestra: el aviso de que todo es de ejemplo, con su etiqueta. */
+  .aviso-muestra {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 46em;
+    margin: 16px 0 0;
+    padding: 12px 16px 12px 12px;
+    border: 1px dashed color-mix(in oklab, var(--azul) 55%, transparent);
+    border-radius: 18px;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+
+  .chip-muestra {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--azul) 20%, transparent);
+    color: var(--azul);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Solo para lectores de pantalla. */
+  .oculto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* El checklist, directo sobre el fondo, como una línea de tiempo: las
+     tareas hechas en lima, unidas por una línea; la que está en curso, en
+     azul; las que vienen, en gris y unidas por puntos. La fecha va pegada
+     al texto (cada una queda donde termina su renglón). */
+  .checklist {
+    padding-top: 2px;
+  }
+
+  /* Un alto fijo: si hay más tareas de las que entran, se baja dentro de la
+     lista, con su barra a la derecha. Al llegar al final no sigue bajando
+     la página. En pantallas angostas, unas ocho tareas; en las anchas, todo
+     el alto de la tarjeta de la derecha (ver abajo). */
+  .tareas {
+    position: relative;
+    max-height: 400px;
+    margin: 18px 0 0;
+    padding: 2px 18px 2px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+  }
+
+  /* Arriba y abajo de la lista, un difuminado al color del fondo cuando hay
+     más tareas para ese lado (así no se cortan de golpe). Deja libre la
+     barra. */
+  .tareas-marco {
+    position: relative;
+  }
+
+  .tareas-marco::before,
+  .tareas-marco::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    right: 12px;
+    left: 0;
+    height: 64px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .tareas-marco::before {
+    top: 0;
+    background: linear-gradient(var(--bg), transparent);
+  }
+
+  .tareas-marco::after {
+    bottom: 0;
+    background: linear-gradient(transparent, var(--bg));
+  }
+
+  .tareas-marco.hay-arriba::before,
+  .tareas-marco.hay-abajo::after {
+    opacity: 1;
+  }
+
+  /* La barra: fina y siempre a la vista (Chrome y Safari). */
+  .tareas::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .tareas::-webkit-scrollbar-track {
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+  }
+
+  .tareas::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 30%, transparent);
+  }
+
+  .tareas::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--fg) 45%, transparent);
+  }
+
+  /* Firefox no tiene esas: la suya, fina y en los mismos tonos. */
+  @supports not selector(::-webkit-scrollbar) {
+    .tareas {
+      scrollbar-color: color-mix(in oklab, var(--fg) 30%, transparent) color-mix(in oklab, var(--fg) 7%, transparent);
+      scrollbar-width: thin;
+    }
+  }
+
+  .tarea {
+    --marca: 24px;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding-bottom: 26px;
+    transform-origin: calc(var(--marca) / 2) calc(var(--marca) / 2);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Con el mouse encima de una tarea, esa se agranda y todas las demás se
+     achican (sin fondo ni recuadro). Solo si el mouse está sobre una tarea,
+     no sobre la barra. */
+  @media (hover: hover) {
+    .tareas:has(.tarea:hover) .tarea:not(:hover) {
+      transform: scale(0.9);
+    }
+
+    .tareas .tarea:hover {
+      transform: scale(1.06);
+    }
+  }
+
+  .tarea:last-child {
+    padding-bottom: 0;
+  }
+
+  /* La unión con la tarea siguiente: puntos, o una línea si ya llegamos. */
+  .tarea:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--marca) + 4px);
+    bottom: 4px;
+    left: calc(var(--marca) / 2 - 1.5px);
+    width: 3px;
+    background: radial-gradient(circle, color-mix(in oklab, var(--muted) 75%, transparent) 1.2px, transparent 1.6px)
+      center top / 3px 7px repeat-y;
+  }
+
+  .tarea.linea-llena::after {
+    left: calc(var(--marca) / 2 - 1px);
+    width: 2px;
+    border-radius: 2px;
+    background: var(--lima);
+  }
+
+  .tarea-marca {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--marca);
+    height: var(--marca);
+    border-radius: 50%;
+    color: var(--verde-oscuro);
+  }
+
+  .tarea.is-hecha .tarea-marca {
+    background: var(--lima);
+  }
+
+  .tarea-marca svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .tarea-marca svg path {
+    stroke-width: 3.2;
+  }
+
+  /* En la que estamos: un aro azul con su punto. */
+  .tarea.is-actual .tarea-marca {
+    box-shadow: inset 0 0 0 2px var(--azul);
+  }
+
+  .tarea.is-actual .tarea-marca::after,
+  .tarea.is-proxima .tarea-marca::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--azul);
+  }
+
+  /* Las que vienen: un punto gris. */
+  .tarea.is-proxima .tarea-marca::after {
+    width: 8px;
+    height: 8px;
+    background: color-mix(in oklab, var(--muted) 70%, transparent);
+  }
+
+  .tarea-texto {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding-top: 1px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .tarea-titulo {
+    font-weight: 500;
+  }
+
+  .tarea.is-hecha .tarea-titulo {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in oklab, var(--muted) 60%, transparent);
+  }
+
+  .tarea.is-actual .tarea-titulo {
+    color: var(--azul);
+    font-weight: 700;
+  }
+
+  .tarea.is-proxima .tarea-titulo {
+    color: color-mix(in oklab, var(--fg) 72%, var(--bg));
+  }
+
+  .tarea-fecha {
+    margin-left: 10px;
+    color: color-mix(in oklab, var(--lima) 70%, var(--muted));
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Los documentos, directo sobre el fondo (como el checklist), en una fila
+     que se desliza de costado (con el dedo, el trackpad o las flechas). Los
+     costados se esfuman cuando hay más para ver de ese lado. Cada tarjeta,
+     cuadrada: arriba la etiqueta con la extensión (con el color de su tipo);
+     abajo el nombre (en un renglón, cortado con … si es largo) y, después,
+     el peso y la fecha. Tocarla lo abre en otra pestaña. */
+  @property --esfumado-izq {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  @property --esfumado-der {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  .documentos-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 36px;
+  }
+
+  .documentos-flechas {
+    display: flex;
+    gap: 4px;
+    margin-right: -8px;
+  }
+
+  .documentos-flechas[hidden] {
+    display: none;
+  }
+
+  .documentos-flechas .boton:disabled {
+    opacity: 0.35;
+    cursor: default;
+    pointer-events: none;
+  }
+
+  .documentos {
+    --esfumado-izq: 0px;
+    --esfumado-der: 0px;
+    display: flex;
+    gap: 12px;
+    margin: 10px 0 0;
+    padding: 4px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    list-style: none;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--esfumado-izq),
+      #000 calc(100% - var(--esfumado-der)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--esfumado-izq),
+      #000 calc(100% - var(--esfumado-der)),
+      transparent
+    );
+    transition:
+      --esfumado-izq 0.25s ease,
+      --esfumado-der 0.25s ease;
+  }
+
+  .documentos.hay-antes {
+    --esfumado-izq: 56px;
+  }
+
+  .documentos.hay-despues {
+    --esfumado-der: 56px;
+  }
+
+  .documentos::-webkit-scrollbar {
+    display: none;
+  }
+
+  .documento-item {
+    flex: 0 0 148px;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+
+  .documento {
+    --color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--fg);
+    text-decoration: none;
+  }
+
+  .documento:focus-visible {
+    outline: none;
+  }
+
+  .documento.is-pdf {
+    --color: #e0806f;
+  }
+
+  .documento.is-imagen {
+    --color: #b394e6;
+  }
+
+  .documento.is-texto {
+    --color: var(--azul);
+  }
+
+  .documento.is-planilla {
+    --color: #5cbf85;
+  }
+
+  .documento.is-presentacion {
+    --color: #e5b33b;
+  }
+
+  /* El cuadrado de la vista previa: mientras no hay (o si no se puede), el
+     ícono de un archivo en el color de su tipo. */
+  .documento-vista {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    margin-bottom: 10px;
+    overflow: hidden;
+    border-radius: 18px;
+    background: color-mix(in oklab, var(--color) 10%, var(--tarjeta));
+    box-shadow: inset 0 0 0 1px var(--line);
+    isolation: isolate;
+  }
+
+  .documento:focus-visible .documento-vista {
+    outline: 2px solid var(--lima);
+    outline-offset: 2px;
+  }
+
+  .documento-icono {
+    width: 40px;
+    height: 40px;
+    color: var(--color);
+  }
+
+  .documento-icono path {
+    stroke-width: 1.6;
+  }
+
+  .con-previa .documento-icono {
+    display: none;
+  }
+
+  /* La previa llena el cuadrado; del PDF y de las imágenes se ve la parte
+     de arriba. El borde va por encima. */
+  .documento-vista :global(.documento-previa) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .documento-vista :global(pre.documento-previa) {
+    padding: 12px;
+    overflow: hidden;
+    color: color-mix(in oklab, var(--fg) 70%, transparent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.58rem;
+    line-height: 1.45;
+    white-space: pre;
+    -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+    mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  }
+
+  .documento-vista :global(canvas.documento-previa) {
+    background: #fff;
+  }
+
+  /* Con el mouse encima (o con el teclado), la previa se oscurece y se
+     esfuma, y aparece en el medio el ícono para abrirlo. */
+  .documento-abrir {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(0 0 0 / 0.6);
+    color: #fff;
+    opacity: 0;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    transition: opacity 0.2s ease;
+  }
+
+  .documento-abrir svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .documento:hover .documento-abrir,
+  .documento:focus-visible .documento-abrir {
+    opacity: 1;
+  }
+
+  /* La extensión, sola y en el color de su tipo. */
+  .documento-tipo {
+    color: var(--color);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    line-height: 1.3;
+  }
+
+  .documento-nombre {
+    overflow: hidden;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .documento-datos {
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bloque-intro {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .extras {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .extra {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0;
+  }
+
+  .extra + .extra {
+    border-top: 1px solid var(--line);
+  }
+
+  .extra-titulo {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .extra-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .chip.is-en_curso {
+    background: color-mix(in oklab, var(--azul) 18%, transparent);
+    color: var(--azul);
+  }
+
+  .chip.is-hecho {
+    background: color-mix(in oklab, var(--lima) 16%, transparent);
+    color: var(--lima);
+  }
+
+  .chip.is-atrasado {
+    background: color-mix(in oklab, var(--rojo) 16%, transparent);
+    color: var(--rojo);
+  }
+
+  .acceso {
+    margin: 14px 0 0;
+  }
+
+  .dato + .dato {
+    margin-top: 12px;
+  }
+
+  .dato dt {
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .dato dd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 6px 6px 6px 14px;
+    border-radius: 14px;
+    background: color-mix(in oklab, var(--fg) 6%, var(--tarjeta));
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .dato-valor {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dato-link {
+    color: var(--azul);
+    text-decoration: none;
+  }
+
+  .dato-link:hover {
+    text-decoration: underline;
+  }
+
+  .dato-clave {
+    padding: 0;
+    border: 0;
+    background: none;
+    outline: none;
+    letter-spacing: 0.02em;
+  }
+
+  .dato-botones {
+    display: flex;
+    flex: none;
+    gap: 2px;
+  }
+
+  .boton {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .boton:hover,
+  .boton:focus-visible {
+    background: color-mix(in oklab, var(--fg) 10%, transparent);
+    color: var(--fg);
+  }
+
+  .boton:focus-visible {
+    outline: 2px solid var(--lima);
+    outline-offset: 1px;
+  }
+
+  .boton svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .boton.is-copiado {
+    color: var(--lima);
+  }
+
+  .boton .ojo-tachado,
+  .boton[aria-pressed="true"] .ojo-abierto {
+    display: none;
+  }
+
+  .boton[aria-pressed="true"] .ojo-tachado {
+    display: block;
+  }
+
+  /* Los datos en crudo, a la derecha: en su recuadro, plano (sin sombra). */
+  .datos {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--tarjeta);
+  }
+
+  /* Cómo viene: el color dice si está atrasado, en tiempo o entregado. */
+  .como {
+    --color: var(--muted);
+    padding: 16px 18px;
+    border-radius: 18px;
+    background: color-mix(in oklab, var(--color) 14%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color) 32%, transparent);
+  }
+
+  .como.is-atrasado {
+    --color: var(--rojo);
+  }
+
+  .como.is-hoy {
+    --color: #e5b33b;
+  }
+
+  .como.is-enTiempo {
+    --color: var(--azul);
+  }
+
+  .como.is-entregado {
+    --color: var(--lima);
+  }
+
+  .como.is-cancelado {
+    --color: #d9756a;
+  }
+
+  .como-titulo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 4px;
+    color: var(--color);
+    font-family: var(--f-fun);
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+
+  .como-titulo::before {
+    content: "";
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color);
+  }
+
+  .como-detalle {
+    margin: 2px 0 0;
+    color: color-mix(in oklab, var(--fg) 80%, var(--bg));
+    font-size: 0.95rem;
+  }
+
+  .seccion {
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  .como + .seccion {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* Cada dato en una fila: el nombre a la izquierda, el valor a la derecha. */
+  .filas {
+    margin: 12px 0 0;
+  }
+
+  .fila {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 7px 0;
+  }
+
+  .fila dt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    color: var(--muted);
+  }
+
+  .fila dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fila.is-fuerte dt,
+  .fila.is-fuerte dd {
+    color: var(--fg);
+    font-weight: 700;
+  }
+
+  .fila-nota {
+    font-size: 0.8rem;
+  }
+
+  .filas-separadas {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .barra {
+    display: block;
+    height: 8px;
+    margin: 10px 0 0;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 10%, transparent);
+  }
+
+  .barra > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--lima);
+  }
+
+  /* Lo que falta pagar, bien a la vista; en lima si ya está todo pago. */
+  .falta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+  }
+
+  .falta.is-pagado {
+    background: color-mix(in oklab, var(--lima) 12%, transparent);
+  }
+
+  .falta-titulo {
+    font-weight: 700;
+  }
+
+  .falta-monto {
+    font-family: var(--f-fun);
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .falta.is-pagado {
+    align-items: center;
+    color: var(--lima);
+  }
+
+  .falta-tilde {
+    width: 22px;
+    height: 22px;
+  }
+
+  .falta-tilde path {
+    stroke-width: 3;
+  }
+
+  .sub-titulo {
+    margin: 18px 0 4px;
+    color: var(--muted);
+    font-family: var(--f-text);
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .pagos {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pago {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 0;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pago + .pago {
+    border-top: 1px dashed var(--line);
+  }
+
+  .pago time {
+    color: var(--muted);
+  }
+
+  .pago span {
+    font-weight: 600;
+  }
+
+  /* En pantallas anchas, el checklist ocupa todo el alto de la tarjeta de la
+     derecha: no cuenta para el alto del renglón (contain), se estira hasta
+     ese alto y la lista usa todo lo que queda. Con pocas tareas, la lista
+     queda de su alto. */
+  @media (min-width: 901px) {
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      align-self: stretch;
+      min-height: 440px;
+      contain: size;
+    }
+
+    .tareas-marco {
+      display: flex;
+      flex: 0 1 auto;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .tareas {
+      flex: 0 1 auto;
+      min-height: 0;
+      max-height: none;
+    }
+  }
+
+  /* En pantallas angostas, una columna: primero los datos. */
+  @media (max-width: 900px) {
+    .disposicion {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .checklist,
+    .datos,
+    .documentos-bloque,
+    .principal {
+      grid-column: 1;
+    }
+
+    .datos {
+      order: -1;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .bloque,
+    .datos {
+      padding-inline: 20px;
+    }
+
+    .paso-nombre {
+      font-size: 0.78rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .volver,
+    .boton,
+    .documento-abrir,
+    .documentos,
+    .tarea,
+    .tareas-marco::before,
+    .tareas-marco::after {
+      transition: none;
+    }
+  }
+</style>

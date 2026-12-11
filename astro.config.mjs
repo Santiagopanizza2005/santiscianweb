@@ -26,6 +26,16 @@ export default defineConfig({
 			GOOGLE_CLIENT_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
 			GOOGLE_CLIENT_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
 			GOOGLE_REFRESH_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
+			// El admin (la app de admin/): le pide los enlaces de los documentos
+			// de Monitor (src/pages/api/acceso/documento/[id].ts), porque solo
+			// él tiene la clave secreta de Supabase. No es secreta. En
+			// producción, la del admin publicado; en .env, el local.
+			ADMIN_URL: envField.string({
+				context: 'server',
+				access: 'public',
+				url: true,
+				default: 'https://santiscian-admin.vercel.app',
+			}),
 		},
 	},
 });

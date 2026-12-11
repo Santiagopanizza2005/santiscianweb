@@ -1,0 +1,1278 @@
+---
+// Los botones de la página de un proyecto de Monitor (src/components/
+// ProyectoMonitor.astro), al lado del nombre: "Testimonio" (en lima, el que
+// más queremos que toquen), "Nota" y "Agendar meet" (en gris).
+// Cada uno abre su ventana, que sale del botón: la pastilla se estira y
+// viaja hasta el centro de la pantalla, donde queda la ventana (al cerrar,
+// vuelve al botón).
+// - Testimonio: las estrellas (de 1 a 5) y el texto.
+// - Nota: algo sobre el proyecto que quiere que tengamos en cuenta.
+// - Agendar meet: para qué es, el día y la hora. No pide datos: la
+//   invitación llega al correo que ya tenemos del cliente.
+// Todo se guarda con el proyecto y se ve en su ficha del admin. Las rutas
+// están en src/pages/api/acceso/ (ver src/lib/acciones.ts).
+// Íconos: Lucide (licencia ISC); el de Meet, el mismo del menú.
+import { idiomaDe, LANG, type Textos } from "../lib/idioma";
+import { MEET_LABEL, MEET_LOGO, MEET_VIEWBOX } from "../lib/meet";
+import Agenda from "./Agenda.astro";
+
+interface Props {
+  /** El id del proyecto. */
+  proyecto: string;
+}
+
+const { proyecto } = Astro.props;
+const idioma = idiomaDe(Astro.url);
+
+type TextosAcciones = {
+  testimonio: string;
+  nota: string;
+  listo: string;
+  enviando: string;
+  error: string;
+  sesion: string;
+  ventanas: {
+    testimonio: {
+      titulo: string;
+      texto: string;
+      estrellas: string;
+      estrella: (n: number) => string;
+      campo: string;
+      placeholder: string;
+      enviar: string;
+      faltaEstrellas: string;
+      faltaTexto: string;
+      hecho: { titulo: string; texto: string };
+    };
+    nota: {
+      titulo: string;
+      texto: string;
+      campo: string;
+      placeholder: string;
+      enviar: string;
+      faltaTexto: string;
+      hecho: { titulo: string; texto: string };
+    };
+    meet: { titulo: string };
+  };
+};
+
+const T: Textos<TextosAcciones> = {
+  es: {
+    testimonio: "Testimonio",
+    nota: "Nota",
+    listo: "Listo",
+    enviando: "Enviando…",
+    error: "No se pudo enviar. Probá de nuevo en un rato.",
+    sesion: "Tu sesión venció. Volvé a entrar a Monitor.",
+    ventanas: {
+      testimonio: {
+        titulo: "Dejá tu testimonio",
+        texto: "Contanos cómo fue trabajar con nosotros en este proyecto.",
+        estrellas: "¿Cuántas estrellas le das?",
+        estrella: (n) => `${n} ${n === 1 ? "estrella" : "estrellas"}`,
+        campo: "Tu testimonio",
+        placeholder: "Lo que más te gustó, cómo fue el proceso…",
+        enviar: "Enviar testimonio",
+        faltaEstrellas: "Elegí cuántas estrellas le das.",
+        faltaTexto: "Escribí tu testimonio.",
+        hecho: { titulo: "¡Gracias!", texto: "Tu testimonio ya nos llegó." },
+      },
+      nota: {
+        titulo: "Dejanos una nota",
+        texto: "Sobre el proyecto: algo que querés que tengamos en cuenta, un cambio, una duda.",
+        campo: "Tu nota",
+        placeholder: "Escribí lo que necesites…",
+        enviar: "Enviar nota",
+        faltaTexto: "Escribí la nota.",
+        hecho: { titulo: "¡Nota enviada!", texto: "La vemos y te respondemos." },
+      },
+      meet: { titulo: "Agendar meet" },
+    },
+  },
+  en: {
+    testimonio: "Testimonial",
+    nota: "Note",
+    listo: "Done",
+    enviando: "Sending…",
+    error: "It couldn't be sent. Please try again in a while.",
+    sesion: "Your session expired. Sign in to Monitor again.",
+    ventanas: {
+      testimonio: {
+        titulo: "Leave a testimonial",
+        texto: "Tell us what it was like working with us on this project.",
+        estrellas: "How many stars do you give it?",
+        estrella: (n) => `${n} ${n === 1 ? "star" : "stars"}`,
+        campo: "Your testimonial",
+        placeholder: "What you liked most, how the process went…",
+        enviar: "Send testimonial",
+        faltaEstrellas: "Choose how many stars.",
+        faltaTexto: "Write your testimonial.",
+        hecho: { titulo: "Thank you!", texto: "We got your testimonial." },
+      },
+      nota: {
+        titulo: "Leave us a note",
+        texto: "About the project: something you want us to keep in mind, a change, a question.",
+        campo: "Your note",
+        placeholder: "Write whatever you need…",
+        enviar: "Send note",
+        faltaTexto: "Write the note.",
+        hecho: { titulo: "Note sent!", texto: "We'll read it and get back to you." },
+      },
+      meet: { titulo: "Book a Meet" },
+    },
+  },
+  pt: {
+    testimonio: "Depoimento",
+    nota: "Nota",
+    listo: "Pronto",
+    enviando: "Enviando…",
+    error: "Não foi possível enviar. Tente de novo daqui a pouco.",
+    sesion: "Sua sessão expirou. Entre no Monitor de novo.",
+    ventanas: {
+      testimonio: {
+        titulo: "Deixe seu depoimento",
+        texto: "Conte como foi trabalhar com a gente neste projeto.",
+        estrellas: "Quantas estrelas você dá?",
+        estrella: (n) => `${n} ${n === 1 ? "estrela" : "estrelas"}`,
+        campo: "Seu depoimento",
+        placeholder: "O que você mais gostou, como foi o processo…",
+        enviar: "Enviar depoimento",
+        faltaEstrellas: "Escolha quantas estrelas.",
+        faltaTexto: "Escreva seu depoimento.",
+        hecho: { titulo: "Obrigado!", texto: "Seu depoimento chegou para a gente." },
+      },
+      nota: {
+        titulo: "Deixe uma nota",
+        texto: "Sobre o projeto: algo que você quer que a gente leve em conta, uma mudança, uma dúvida.",
+        campo: "Sua nota",
+        placeholder: "Escreva o que precisar…",
+        enviar: "Enviar nota",
+        faltaTexto: "Escreva a nota.",
+        hecho: { titulo: "Nota enviada!", texto: "Vamos ler e responder você." },
+      },
+      meet: { titulo: "Agendar meet" },
+    },
+  },
+};
+
+const t = T[idioma];
+const v = t.ventanas;
+
+// Lo que usa el script (los mensajes que arma al momento).
+const paraScript = {
+  lang: LANG[idioma],
+  enviando: t.enviando,
+  error: t.error,
+  sesion: t.sesion,
+  testimonio: { faltaEstrellas: v.testimonio.faltaEstrellas, faltaTexto: v.testimonio.faltaTexto },
+  nota: { faltaTexto: v.nota.faltaTexto },
+};
+
+// Íconos de trazo (viewBox 24×24).
+const TESTIMONIO = [
+  "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  "M8 12a2 2 0 0 0 2-2V8H8",
+  "M14 12a2 2 0 0 0 2-2V8h-2",
+];
+const NOTA = ["M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z", "M15 3v4a2 2 0 0 0 2 2h4"];
+const CRUZ = ["M18 6 6 18", "m6 6 12 12"];
+const TILDE = ["M20 6 9 17l-5-5"];
+const ESTRELLA =
+  "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z";
+
+// De 5 a 1: en pantalla quedan al revés (row-reverse), así el CSS pinta
+// la que se elige y las de su izquierda.
+const ESTRELLAS = [5, 4, 3, 2, 1];
+---
+
+<!-- Al bajar, se acomodan a la derecha de Guardia, en la barra
+     del menú, solo con el ícono (src/lib/acople.ts). -->
+<div
+  class="acciones"
+  data-acciones
+  data-acoplar="der"
+  data-acoplar-hijos
+  data-proyecto={proyecto}
+  data-idioma={idioma}
+  data-textos={JSON.stringify(paraScript)}
+>
+  <button class="accion is-destacada" type="button" data-abrir="testimonio" aria-haspopup="dialog">
+    <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {TESTIMONIO.map((d) => <path d={d} />)}
+    </svg>
+    <span class="accion-texto"><span>{t.testimonio}</span></span>
+  </button>
+  <button class="accion" type="button" data-abrir="nota" aria-haspopup="dialog">
+    <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {NOTA.map((d) => <path d={d} />)}
+    </svg>
+    <span class="accion-texto"><span>{t.nota}</span></span>
+  </button>
+  <button class="accion" type="button" data-abrir="meet" aria-haspopup="dialog">
+    <svg viewBox={MEET_VIEWBOX} aria-hidden="true" focusable="false">
+      <path fill="currentColor" fill-rule="evenodd" d={MEET_LOGO}></path>
+    </svg>
+    <span class="accion-texto"><span>{MEET_LABEL[idioma]}</span></span>
+  </button>
+</div>
+
+<!-- Testimonio -->
+<dialog class="ventana" data-ventana="testimonio" aria-labelledby="ventana-testimonio-titulo">
+  <div class="ventana-contenido">
+    <header class="ventana-cabecera">
+      <h2 class="ventana-titulo" id="ventana-testimonio-titulo">{v.testimonio.titulo}</h2>
+    </header>
+    <p class="ventana-texto">{v.testimonio.texto}</p>
+
+    <form class="ventana-form" data-form novalidate>
+      <fieldset class="estrellas-campo">
+        <legend class="etiqueta">{v.testimonio.estrellas}</legend>
+        <div class="estrellas">
+          {
+            ESTRELLAS.map((n) => (
+              <>
+                <input class="estrella-input" type="radio" name="estrellas" value={n} id={`estrella-${n}`} />
+                <label class="estrella" for={`estrella-${n}`} title={v.testimonio.estrella(n)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d={ESTRELLA} />
+                  </svg>
+                  <span class="sr-only">{v.testimonio.estrella(n)}</span>
+                </label>
+              </>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <label class="campo">
+        <span class="etiqueta">{v.testimonio.campo}</span>
+        <span class="flotante">
+          <textarea class="caja detalles" name="texto" placeholder=" " rows="5" maxlength="2000"></textarea>
+          <span class="flota" aria-hidden="true">{v.testimonio.placeholder}</span>
+        </span>
+      </label>
+
+      <p class="error" role="alert" data-error hidden></p>
+
+      <button class="enviar" type="submit" data-enviar>
+        <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{TESTIMONIO.map((d) => <path d={d} />)}</svg>
+        <span>{v.testimonio.enviar}</span>
+      </button>
+    </form>
+
+    <div class="hecho" data-hecho hidden>
+      <span class="hecho-tilde"><svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{TILDE.map((d) => <path d={d} />)}</svg></span>
+      <h3 class="hecho-titulo">{v.testimonio.hecho.titulo}</h3>
+      <p class="hecho-texto">{v.testimonio.hecho.texto}</p>
+      <button class="enviar is-gris" type="button" data-cerrar>{t.listo}</button>
+    </div>
+  </div>
+  <!-- La cruz que sigue al mouse afuera de la ventana (ver el script). -->
+  <div class="cerrar-cursor" popover="manual" aria-hidden="true">
+    <svg class="trazo" viewBox="0 0 24 24" focusable="false">{CRUZ.map((d) => <path d={d} />)}</svg>
+  </div>
+</dialog>
+
+<!-- Nota -->
+<dialog class="ventana" data-ventana="nota" aria-labelledby="ventana-nota-titulo">
+  <div class="ventana-contenido">
+    <header class="ventana-cabecera">
+      <h2 class="ventana-titulo" id="ventana-nota-titulo">{v.nota.titulo}</h2>
+    </header>
+    <p class="ventana-texto">{v.nota.texto}</p>
+
+    <form class="ventana-form" data-form novalidate>
+      <label class="campo">
+        <span class="etiqueta">{v.nota.campo}</span>
+        <span class="flotante">
+          <textarea class="caja detalles" name="texto" placeholder=" " rows="6" maxlength="4000"></textarea>
+          <span class="flota" aria-hidden="true">{v.nota.placeholder}</span>
+        </span>
+      </label>
+
+      <p class="error" role="alert" data-error hidden></p>
+
+      <button class="enviar" type="submit" data-enviar>
+        <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{NOTA.map((d) => <path d={d} />)}</svg>
+        <span>{v.nota.enviar}</span>
+      </button>
+    </form>
+
+    <div class="hecho" data-hecho hidden>
+      <span class="hecho-tilde"><svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{TILDE.map((d) => <path d={d} />)}</svg></span>
+      <h3 class="hecho-titulo">{v.nota.hecho.titulo}</h3>
+      <p class="hecho-texto">{v.nota.hecho.texto}</p>
+      <button class="enviar is-gris" type="button" data-cerrar>{t.listo}</button>
+    </div>
+  </div>
+  <!-- La cruz que sigue al mouse afuera de la ventana (ver el script). -->
+  <div class="cerrar-cursor" popover="manual" aria-hidden="true">
+    <svg class="trazo" viewBox="0 0 24 24" focusable="false">{CRUZ.map((d) => <path d={d} />)}</svg>
+  </div>
+</dialog>
+
+<!-- Agendar meet -->
+<dialog class="ventana" data-ventana="meet" aria-labelledby="ventana-meet-titulo">
+  <div class="ventana-contenido">
+    <header class="ventana-cabecera">
+      <h2 class="ventana-titulo" id="ventana-meet-titulo">{v.meet.titulo}</h2>
+    </header>
+    <Agenda proyecto={proyecto} />
+  </div>
+  <!-- La cruz que sigue al mouse afuera de la ventana (ver el script). -->
+  <div class="cerrar-cursor" popover="manual" aria-hidden="true">
+    <svg class="trazo" viewBox="0 0 24 24" focusable="false">{CRUZ.map((d) => <path d={d} />)}</svg>
+  </div>
+</dialog>
+
+<script>
+  type Textos = {
+    lang: string;
+    enviando: string;
+    error: string;
+    sesion: string;
+    testimonio: { faltaEstrellas: string; faltaTexto: string };
+    nota: { faltaTexto: string };
+  };
+
+  const raiz = document.querySelector<HTMLElement>("[data-acciones]");
+
+  if (raiz) {
+    const proyecto = raiz.dataset.proyecto ?? "";
+    const idioma = raiz.dataset.idioma ?? "es";
+    const T = JSON.parse(raiz.dataset.textos ?? "{}") as Textos;
+    const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
+    const SUAVE = "cubic-bezier(0.22, 1, 0.36, 1)";
+    const DURA = 520;
+
+    const ventanas = new Map<string, HTMLDialogElement>();
+    document.querySelectorAll<HTMLDialogElement>("dialog[data-ventana]").forEach((d) => ventanas.set(d.dataset.ventana!, d));
+
+    // La página de atrás quieta ----------------------------------------------
+    // Con una ventana abierta, la rueda del mouse (o el dedo) sobre el fondo
+    // no mueve la página, y adentro solo mueve lo que se puede desplazar
+    // (la ventana, si es más alta que la pantalla, o un texto largo). Sin
+    // ocultar la barra de scroll, así la página no cambia de ancho. Si igual
+    // se mueve (con el teclado o arrastrando la barra), vuelve a su lugar.
+    let quieta: { x: number; y: number } | null = null;
+
+    function puedeMover(desde: EventTarget | null, hasta: HTMLElement, dy: number): boolean {
+      for (let el = desde instanceof Element ? desde : null; el && el !== hasta.parentElement; el = el.parentElement) {
+        const estilo = getComputedStyle(el);
+        if (!/(auto|scroll)/.test(estilo.overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;
+        if (dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
+      }
+      return false;
+    }
+
+    let dedoY = 0;
+    const frenarRueda = (event: WheelEvent) => {
+      if (!quieta) return;
+      const dialog = (event.target as Element).closest?.("dialog.ventana") as HTMLElement | null;
+      if (!dialog || !puedeMover(event.target, dialog, event.deltaY)) event.preventDefault();
+    };
+    const tocar = (event: TouchEvent) => {
+      dedoY = event.touches[0]?.clientY ?? 0;
+    };
+    const frenarDedo = (event: TouchEvent) => {
+      if (!quieta || event.touches.length !== 1) return;
+      const dy = dedoY - event.touches[0].clientY;
+      const dialog = (event.target as Element).closest?.("dialog.ventana") as HTMLElement | null;
+      if (!dialog || !puedeMover(event.target, dialog, dy)) event.preventDefault();
+    };
+    const volver = () => {
+      if (quieta && (scrollX !== quieta.x || scrollY !== quieta.y)) scrollTo(quieta.x, quieta.y);
+    };
+
+    function frenarPagina(si: boolean) {
+      if (si === !!quieta) return;
+      quieta = si ? { x: scrollX, y: scrollY } : null;
+      const metodo = si ? "addEventListener" : "removeEventListener";
+      document[metodo]("wheel", frenarRueda as EventListener, { passive: false });
+      document[metodo]("touchstart", tocar as EventListener, { passive: true });
+      document[metodo]("touchmove", frenarDedo as EventListener, { passive: false });
+      window[metodo]("scroll", volver);
+    }
+
+    // De qué botón salió cada ventana (para volver a él al cerrar).
+    const origen = new WeakMap<HTMLDialogElement, HTMLElement>();
+    const cerrando = new WeakSet<HTMLDialogElement>();
+
+    // La pastilla del botón se estira hasta ser la ventana, mientras viaja
+    // al centro. No se escala (el contenido no se deforma): se recorta con
+    // clip-path desde el tamaño del botón hasta el de la ventana.
+    function cuadros(dialog: HTMLDialogElement, boton: HTMLElement): Keyframe[] {
+      const d = dialog.getBoundingClientRect();
+      const b = boton.getBoundingClientRect();
+      const dx = b.left + b.width / 2 - (d.left + d.width / 2);
+      const dy = b.top + b.height / 2 - (d.top + d.height / 2);
+      const y = Math.max(0, (d.height - b.height) / 2);
+      const x = Math.max(0, (d.width - b.width) / 2);
+      const radio = parseFloat(getComputedStyle(dialog).borderTopLeftRadius) || 28;
+      return [
+        {
+          transform: `translate(${dx}px, ${dy}px)`,
+          clipPath: `inset(${y}px ${x}px round ${b.height / 2}px)`,
+          backgroundColor: getComputedStyle(boton).backgroundColor,
+        },
+        {
+          transform: "translate(0, 0)",
+          clipPath: `inset(0px 0px round ${radio}px)`,
+          backgroundColor: getComputedStyle(dialog).backgroundColor,
+        },
+      ];
+    }
+
+    function abrir(dialog: HTMLDialogElement, boton: HTMLElement) {
+      origen.set(dialog, boton);
+      frenarPagina(true);
+      dialog.showModal();
+      const contenido = dialog.querySelector<HTMLElement>(".ventana-contenido")!;
+      if (sinMovimiento.matches) {
+        dialog.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+      } else {
+        dialog.animate(cuadros(dialog, boton), { duration: DURA, easing: SUAVE });
+        // Sale del botón de verdad: la pastilla aparece encima de él (no
+        // lo tapa de golpe con un color liso).
+        dialog.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1 }], { duration: DURA });
+        contenido.animate(
+          [
+            { opacity: 0, transform: "translateY(8px)" },
+            { opacity: 0, transform: "translateY(8px)", offset: 0.35 },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: DURA, easing: "ease-out" },
+        );
+      }
+      // La agenda ya está cargada; si pasó un rato, pide los horarios de nuevo.
+      dialog.querySelector(".agenda")?.dispatchEvent(new Event("agenda:abrir"));
+      // El foco, en lo primero para completar.
+      dialog
+        .querySelector<HTMLElement>(".estrella-input, textarea, .cal-dia[aria-pressed=true]")
+        ?.focus({ preventScroll: true });
+    }
+
+    async function cerrar(dialog: HTMLDialogElement) {
+      if (!dialog.open || cerrando.has(dialog)) return;
+      cerrando.add(dialog);
+      dialog.classList.add("is-cerrando");
+      quitarSeguidor.get(dialog)?.();
+      const boton = origen.get(dialog);
+      const contenido = dialog.querySelector<HTMLElement>(".ventana-contenido")!;
+      try {
+        if (sinMovimiento.matches || !boton) {
+          await dialog.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: "forwards" }).finished;
+        } else {
+          contenido.animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], {
+            duration: DURA * 0.8,
+            fill: "forwards",
+          });
+          // Y al volver se funde con el botón de verdad (con su ícono y su
+          // texto), que ya se ve porque el fondo oscuro se fue: no queda una
+          // pastilla de un color liso.
+          dialog.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], {
+            duration: DURA * 0.8,
+            fill: "forwards",
+          });
+          await dialog.animate(cuadros(dialog, boton).reverse(), {
+            duration: DURA * 0.8,
+            easing: SUAVE,
+            fill: "forwards",
+          }).finished;
+        }
+      } catch {}
+      dialog.close();
+      if (![...ventanas.values()].some((d) => d.open)) frenarPagina(false);
+      dialog.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+      dialog.classList.remove("is-cerrando");
+      cerrando.delete(dialog);
+      reiniciar(dialog);
+      boton?.focus({ preventScroll: true });
+    }
+
+    /** Lista para la próxima vez: el formulario vacío, sin errores. */
+    function reiniciar(dialog: HTMLDialogElement) {
+      const agenda = dialog.querySelector(".agenda");
+      if (agenda) {
+        if (!agenda.querySelector<HTMLElement>("[data-paso=dia]")!.hidden) return;
+        agenda.dispatchEvent(new Event("agenda:reiniciar"));
+        return;
+      }
+      const hecho = dialog.querySelector<HTMLElement>("[data-hecho]")!;
+      if (hecho.hidden) return;
+      const form = dialog.querySelector<HTMLFormElement>("[data-form]")!;
+      form.reset();
+      form.hidden = false;
+      hecho.hidden = true;
+      error(dialog, "");
+    }
+
+    raiz.querySelectorAll<HTMLButtonElement>("[data-abrir]").forEach((boton) =>
+      boton.addEventListener("click", () => {
+        const dialog = ventanas.get(boton.dataset.abrir!);
+        if (dialog && !dialog.open) abrir(dialog, boton);
+      }),
+    );
+
+    // La cruz de afuera -----------------------------------------------------
+    // Con el mouse afuera de la ventana, arriba del puntero aparece una
+    // burbuja roja con una cruz: tocar ahí (cualquier lugar de afuera)
+    // cierra. Sigue al puntero colgada de un resorte y se balancea, como el
+    // cartelito del mapa de clientes (MapaClientes.astro): va un poco atrás,
+    // se pasa un poquito y vuelve, y se inclina hacia donde va según lo
+    // rápido que se mueve de costado. Con "reducir movimiento", pegada al
+    // puntero y derecha. Es un popover: va en la capa de arriba, encima de
+    // la ventana y sin que la recorte. Con el dedo no hay (tocar afuera
+    // cierra igual), y con el teclado cierra Escape.
+    const AIRE = 14;
+    const POSICION = { k: 120, c: 13 };
+    const BALANCEO = { k: 160, c: 7 };
+    const GIRO_MAX = 16;
+    const GIRO_POR_VELOCIDAD = 0.03;
+
+    function seguidor(dialog: HTMLDialogElement) {
+      const burbuja = dialog.querySelector<HTMLElement>(".cerrar-cursor")!;
+      const pos = { x: 0, y: 0, vx: 0, vy: 0, giro: 0, vg: 0 };
+      let meta = { x: 0, y: 0 };
+      let cuadro = 0;
+      let antes = 0;
+      let visible = false;
+
+      const pintar = () => {
+        burbuja.style.translate = `${pos.x}px ${pos.y}px`;
+        burbuja.style.rotate = `${pos.giro}deg`;
+      };
+
+      const paso = (ahora: number) => {
+        // Como mucho 1/30 s por paso: si la pestaña estuvo quieta, no salta.
+        const dt = Math.min((ahora - antes) / 1000, 1 / 30);
+        antes = ahora;
+        pos.vx += (POSICION.k * (meta.x - pos.x) - POSICION.c * pos.vx) * dt;
+        pos.vy += (POSICION.k * (meta.y - pos.y) - POSICION.c * pos.vy) * dt;
+        pos.x += pos.vx * dt;
+        pos.y += pos.vy * dt;
+        const giroMeta = Math.max(-GIRO_MAX, Math.min(GIRO_MAX, pos.vx * GIRO_POR_VELOCIDAD));
+        pos.vg += (BALANCEO.k * (giroMeta - pos.giro) - BALANCEO.c * pos.vg) * dt;
+        pos.giro += pos.vg * dt;
+        const llego =
+          Math.hypot(meta.x - pos.x, meta.y - pos.y) < 0.2 &&
+          Math.hypot(pos.vx, pos.vy) < 2 &&
+          Math.abs(pos.giro) < 0.05 &&
+          Math.abs(pos.vg) < 0.5;
+        if (llego) Object.assign(pos, { x: meta.x, y: meta.y, vx: 0, vy: 0, giro: 0, vg: 0 });
+        pintar();
+        cuadro = llego ? 0 : requestAnimationFrame(paso);
+      };
+
+      // Centrada arriba del puntero; si arriba no entra, abajo. Nunca se
+      // sale de la pantalla por los costados.
+      const mover = (x: number, y: number, deUna: boolean) => {
+        const lado = burbuja.offsetWidth;
+        let arriba = y - lado - AIRE;
+        if (arriba < 8) arriba = y + AIRE + 8;
+        meta = { x: Math.min(Math.max(8, x - lado / 2), innerWidth - lado - 8), y: arriba };
+        if (deUna || sinMovimiento.matches) {
+          cancelAnimationFrame(cuadro);
+          cuadro = 0;
+          Object.assign(pos, { x: meta.x, y: meta.y, vx: 0, vy: 0, giro: 0, vg: 0 });
+          pintar();
+        } else if (!cuadro) {
+          antes = performance.now();
+          cuadro = requestAnimationFrame(paso);
+        }
+      };
+
+      const esconder = () => {
+        if (!visible) return;
+        visible = false;
+        burbuja.classList.remove("is-visible");
+      };
+
+      const quitar = () => {
+        esconder();
+        cancelAnimationFrame(cuadro);
+        cuadro = 0;
+        if (burbuja.matches(":popover-open")) burbuja.hidePopover();
+      };
+
+      dialog.addEventListener("pointermove", (event) => {
+        if (event.pointerType !== "mouse" || cerrando.has(dialog)) return;
+        const r = dialog.getBoundingClientRect();
+        const afuera =
+          event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+        if (!afuera) return esconder();
+        if (!burbuja.matches(":popover-open")) burbuja.showPopover();
+        // Si estaba escondida, aparece en su lugar (sin venir volando).
+        mover(event.clientX, event.clientY, !visible);
+        if (!visible) {
+          visible = true;
+          burbuja.classList.add("is-visible");
+        }
+      });
+      // El mouse se fue de la página (o de la ventana del navegador).
+      document.documentElement.addEventListener("pointerleave", esconder);
+
+      return quitar;
+    }
+
+    const quitarSeguidor = new WeakMap<HTMLDialogElement, () => void>();
+
+    ventanas.forEach((dialog) => {
+      quitarSeguidor.set(dialog, seguidor(dialog));
+      dialog.querySelectorAll("[data-cerrar]").forEach((b) => b.addEventListener("click", () => cerrar(dialog)));
+      // Escape cierra con la animación.
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        cerrar(dialog);
+      });
+      // Tocar afuera (el fondo oscuro, donde está la cruz) cierra.
+      dialog.addEventListener("mousedown", (event) => {
+        if (event.target !== dialog) return;
+        const r = dialog.getBoundingClientRect();
+        const afuera =
+          event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+        if (afuera) cerrar(dialog);
+      });
+    });
+
+    // Errores y envío ------------------------------------------------------
+
+    function error(dialog: HTMLDialogElement, mensaje: string) {
+      const p = dialog.querySelector<HTMLElement>("[data-error]")!;
+      p.textContent = mensaje;
+      p.hidden = !mensaje;
+    }
+
+    function ocupado(dialog: HTMLDialogElement, si: boolean) {
+      const boton = dialog.querySelector<HTMLButtonElement>("[data-enviar]")!;
+      const texto = boton.querySelector("span")!;
+      if (si) {
+        boton.dataset.texto = texto.textContent ?? "";
+        texto.textContent = T.enviando;
+      } else if (boton.dataset.texto) {
+        texto.textContent = boton.dataset.texto;
+      }
+      boton.disabled = si;
+    }
+
+    async function mandar(ruta: string, datos: Record<string, unknown>): Promise<{ status: number; cuerpo: any }> {
+      const respuesta = await fetch(ruta, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ proyecto, idioma, ...datos }),
+      });
+      return { status: respuesta.status, cuerpo: await respuesta.json().catch(() => ({})) };
+    }
+
+    function mensajeDe(status: number): string {
+      return status === 401 ? T.sesion : T.error;
+    }
+
+    function listo(dialog: HTMLDialogElement) {
+      dialog.querySelector<HTMLFormElement>("[data-form]")!.hidden = true;
+      const hecho = dialog.querySelector<HTMLElement>("[data-hecho]")!;
+      hecho.hidden = false;
+      if (!sinMovimiento.matches) {
+        hecho.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], {
+          duration: 320,
+          easing: SUAVE,
+        });
+      }
+      hecho.querySelector<HTMLElement>("[data-cerrar]")?.focus({ preventScroll: true });
+    }
+
+    // Testimonio
+    const testimonio = ventanas.get("testimonio");
+    testimonio?.querySelector<HTMLFormElement>("[data-form]")!.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget as HTMLFormElement;
+      const estrellas = Number(new FormData(form).get("estrellas"));
+      const texto = String(new FormData(form).get("texto") ?? "").trim();
+      if (!estrellas) return error(testimonio, T.testimonio.faltaEstrellas);
+      if (!texto) {
+        form.querySelector("textarea")?.focus();
+        return error(testimonio, T.testimonio.faltaTexto);
+      }
+      error(testimonio, "");
+      ocupado(testimonio, true);
+      try {
+        const { status } = await mandar("/api/acceso/testimonio", { estrellas, texto });
+        if (status === 200) listo(testimonio);
+        else error(testimonio, mensajeDe(status));
+      } catch {
+        error(testimonio, T.error);
+      } finally {
+        ocupado(testimonio, false);
+      }
+    });
+
+    // Nota
+    const nota = ventanas.get("nota");
+    nota?.querySelector<HTMLFormElement>("[data-form]")!.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget as HTMLFormElement;
+      const texto = String(new FormData(form).get("texto") ?? "").trim();
+      if (!texto) {
+        form.querySelector("textarea")?.focus();
+        return error(nota, T.nota.faltaTexto);
+      }
+      error(nota, "");
+      ocupado(nota, true);
+      try {
+        const { status } = await mandar("/api/acceso/nota", { texto });
+        if (status === 200) listo(nota);
+        else error(nota, mensajeDe(status));
+      } catch {
+        error(nota, T.error);
+      } finally {
+        ocupado(nota, false);
+      }
+    });
+  }
+</script>
+
+<style>
+  .trazo path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Los botones ---------------------------------------------------------- */
+
+  .acciones {
+    --gris: color-mix(in oklab, var(--fg) 6%, var(--bg));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Pastillas grises; la destacada, en lima como los links del menú. */
+  .accion {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--gris);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      padding 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      gap 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .accion svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  /* El texto se puede cerrar de costado (1fr → 0fr), al ir a la barra. */
+  .accion-texto {
+    display: grid;
+    grid-template-columns: 1fr;
+    white-space: nowrap;
+    transition:
+      grid-template-columns 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.3s ease;
+  }
+
+  .accion-texto > span {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* Al bajar, van a la derecha de Guardia (src/lib/acople.ts):
+     en un renglón, con un gris que se vea sobre lo que pasa por debajo, y
+     ahí se achican hasta quedar redondos, solo con el ícono. */
+  .acciones:global(.en-barra) {
+    --gris: color-mix(in oklab, var(--fg) 14%, var(--bg));
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .acciones:global(.en-barra) .accion:not(.is-destacada):hover {
+    background: color-mix(in oklab, var(--fg) 20%, var(--bg));
+  }
+
+  .acciones:global(.is-acoplado) .accion {
+    height: 42px;
+    padding: 0 11px;
+    gap: 0;
+  }
+
+  .acciones:global(.is-acoplado) .accion-texto {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+
+  .accion:hover {
+    background: color-mix(in oklab, var(--fg) 12%, var(--bg));
+  }
+
+  .accion.is-destacada {
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font-weight: 700;
+  }
+
+  .accion.is-destacada:hover {
+    background: color-mix(in oklab, var(--lima) 88%, var(--fg));
+  }
+
+  .accion:focus-visible {
+    outline: 2px solid var(--lima);
+    outline-offset: 2px;
+  }
+
+  /* La ventana ------------------------------------------------------------- */
+
+  /* Con una ventana abierta la página de atrás no se mueve, pero la barra
+     de scroll sigue a la vista: si se ocultara (overflow: hidden), la
+     página cambiaría de ancho y todo saltaría. La frena el script. */
+
+  .ventana {
+    --pill: color-mix(in oklab, var(--fg) 7%, var(--bg));
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    width: min(520px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: color-mix(in oklab, var(--fg) 4%, var(--bg));
+    color: var(--fg);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
+  }
+
+  /* La de "Agendar meet" lleva el calendario y los horarios lado a lado. */
+  .ventana[data-ventana="meet"] {
+    width: min(860px, calc(100vw - 32px));
+  }
+
+  .ventana::backdrop {
+    background: rgb(0 0 0 / 0.55);
+    backdrop-filter: blur(6px);
+    animation: fondo 0.3s ease;
+    transition: opacity 0.35s ease;
+  }
+
+  /* Al cerrar se va rápido, así el botón ya se ve cuando la ventana llega
+     a él. */
+  .ventana.is-cerrando::backdrop {
+    opacity: 0;
+    transition-duration: 0.25s;
+  }
+
+  @keyframes fondo {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .ventana-contenido {
+    max-height: calc(100dvh - 34px);
+    overflow-y: auto;
+    padding: clamp(22px, 4vw, 32px);
+    overscroll-behavior: contain;
+  }
+
+  .ventana-cabecera {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .ventana-titulo {
+    margin: 0;
+    font-size: clamp(1.6rem, 1.3rem + 1vw, 2rem);
+    line-height: 1.1;
+  }
+
+  /* La cruz que sigue al mouse afuera: una burbuja rojo pastel, sin borde,
+     con la cruz en un rosa casi blanco. Se inclina desde abajo, desde el puntero, como si
+     colgara de él. */
+  .cerrar-cursor {
+    --lado: 46px;
+    position: fixed;
+    inset: 0 auto auto 0;
+    display: grid;
+    place-items: center;
+    width: var(--lado);
+    height: var(--lado);
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 50%;
+    background: #f08c8c;
+    color: #fff1f1;
+    box-shadow: 0 14px 30px -10px rgb(0 0 0 / 0.6);
+    pointer-events: none;
+    transform-origin: 50% calc(100% + 14px);
+    opacity: 0;
+    scale: 0.4;
+    transition:
+      opacity 0.15s ease,
+      scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .cerrar-cursor.is-visible {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .cerrar-cursor svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .cerrar-cursor .trazo path {
+    stroke-width: 2.6;
+  }
+
+  /* Afuera de la ventana, el puntero de "tocar" (la cruz va arriba). */
+  .ventana::backdrop {
+    cursor: pointer;
+  }
+
+  .ventana-texto {
+    margin: 8px 0 0;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .ventana-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: 24px;
+  }
+
+  .ventana-form[hidden],
+  .hecho[hidden],
+  .campo[hidden] {
+    display: none;
+  }
+
+  /* Los campos, como los de "Agendar meet" (src/components/Agenda.astro). */
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .etiqueta {
+    padding: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .caja {
+    width: 100%;
+    min-height: 60px;
+    padding: 24px 20px 8px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--pill);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.05rem;
+    caret-color: var(--lima);
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .caja:focus {
+    outline: none;
+    border-color: var(--azul);
+    box-shadow: inset 0 0 0 1px var(--azul);
+  }
+
+  .detalles {
+    display: block;
+    min-height: 7.5em;
+    padding-top: 30px;
+    padding-bottom: 12px;
+    line-height: 1.55;
+    resize: vertical;
+  }
+
+  .flotante {
+    position: relative;
+    display: block;
+  }
+
+  .flota {
+    position: absolute;
+    top: 0;
+    left: 21px;
+    right: 21px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 1.05rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transform-origin: left top;
+    translate: 0 19px;
+    transition:
+      translate 0.22s var(--ease),
+      scale 0.22s var(--ease);
+  }
+
+  .flotante:has(.detalles) .flota {
+    translate: 0 16px;
+  }
+
+  .flotante:focus-within .flota,
+  .flotante:has(.caja:not(:placeholder-shown)) .flota {
+    right: calc(21px - (100% - 42px) / 3);
+    translate: 0 9px;
+    scale: 0.75;
+  }
+
+  /* Las estrellas: de 5 a 1 en el HTML y al revés en pantalla, así "esta
+     y las de su izquierda" son "esta y las que le siguen". Con el mouse
+     encima se ve cuántas quedarían. */
+  .estrellas-campo {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .estrellas-campo legend {
+    margin-bottom: 10px;
+  }
+
+  .estrellas {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .estrella-input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .estrella {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    color: color-mix(in oklab, var(--fg) 22%, var(--bg));
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .estrella svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .estrella path {
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .estrella-input:checked ~ .estrella,
+  .estrellas:hover .estrella:hover,
+  .estrellas:hover .estrella:hover ~ .estrella {
+    color: var(--lima);
+  }
+
+  /* Las de la derecha de la que tiene el mouse, apagadas aunque estén
+     elegidas. */
+  .estrellas:hover .estrella:has(~ .estrella:hover) {
+    color: color-mix(in oklab, var(--fg) 22%, var(--bg));
+  }
+
+  .estrella:hover {
+    transform: scale(1.12);
+  }
+
+  .estrella-input:focus-visible + .estrella {
+    outline: 2px solid var(--lima);
+    outline-offset: 2px;
+  }
+
+  .error {
+    margin: -6px 0 0;
+    color: var(--rojo);
+    font-size: 0.9rem;
+  }
+
+  .error[hidden] {
+    display: none;
+  }
+
+  /* Enviar: pastilla lima a todo el ancho, como "Confirmar meet". */
+  .enviar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color 0.3s ease,
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .enviar svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+  }
+
+  .enviar:hover {
+    background: color-mix(in oklab, var(--lima) 85%, var(--blanco));
+  }
+
+  .enviar:active {
+    transform: scale(0.96);
+    transition-duration: 0.08s;
+  }
+
+  .enviar:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .enviar:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  .enviar[hidden] {
+    display: none;
+  }
+
+  .enviar.is-gris {
+    background: var(--pill);
+    color: var(--fg);
+  }
+
+  .enviar.is-gris:hover {
+    background: color-mix(in oklab, var(--fg) 12%, var(--bg));
+  }
+
+  /* Enviado: tilde lima, título y qué pasó. */
+  .hecho {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 24px;
+    text-align: center;
+  }
+
+  .hecho-tilde {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 6px;
+    border-radius: 50%;
+    background: var(--lima);
+    color: var(--verde-oscuro);
+  }
+
+  .hecho-tilde svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hecho-titulo {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  .hecho-texto {
+    margin: 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .hecho-texto strong {
+    color: var(--fg);
+  }
+
+  .hecho-texto[hidden] {
+    display: none;
+  }
+
+  .hecho-texto:first-letter {
+    text-transform: uppercase;
+  }
+
+  .hecho .enviar {
+    margin-top: 10px;
+  }
+
+  .hecho .enviar + .enviar {
+    margin-top: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .accion,
+    .cerrar-cursor,
+    .estrella,
+    .enviar,
+    .flota {
+      transition: none;
+    }
+
+    .ventana::backdrop {
+      animation: none;
+    }
+  }
+</style>

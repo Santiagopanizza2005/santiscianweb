@@ -76,6 +76,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Pasar de una página de la web a otra sin que parezca que se recarga: la
+   nueva aparece fundida sobre la anterior, sin el destello, y la barra de
+   arriba queda quieta (view-transition-name en components/SiteMenu.astro). */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
+}
+
 h1,
 h2,
 h3 {

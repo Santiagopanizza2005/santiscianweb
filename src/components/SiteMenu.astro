@@ -18,7 +18,7 @@
 // Íconos: Material Symbols de Google (Rounded, grosor 700); los de trazo, de
 // Lucide (licencia ISC).
 import { FAQ, NAV } from "../data/nav";
-import { CAPAS, SISTEMAS, SISTEMAS_LABEL } from "../data/sistemas";
+import { CAPAS, SISTEMAS, SISTEMAS_LABEL, type SistemaId } from "../data/sistemas";
 import { BANDERA, GLOBO, IDIOMAS, INICIO, LANG, NOMBRES, aPortada, idiomaDe, type Textos } from "../lib/idioma";
 import { MEET_HREF, MEET_LABEL, MEET_LOGO, MEET_VIEWBOX } from "../lib/meet";
 import { PROJECT_HREF, PROJECT_ICON_PATH, PROJECT_ICON_VIEWBOX, PROJECT_LABEL } from "../lib/project";
@@ -26,16 +26,30 @@ import { PROJECT_HREF, PROJECT_ICON_PATH, PROJECT_ICON_VIEWBOX, PROJECT_LABEL } 
 interface Props {
   /** Esta página en cada idioma (ver layouts/Base.astro). */
   alternos?: Textos;
+  /** Sin "Iniciar proyecto" arriba (Monitor y Guardia, que son para clientes): solo el Menú. */
+  sinProyecto?: boolean;
+  /**
+   * En Monitor y Guardia, con sesión: cuál se está viendo. Al lado del Menú
+   * van los dos, para pasar de uno al otro (ver components/Sistema.astro).
+   */
+  sistema?: SistemaId;
 }
 
-const { alternos = INICIO } = Astro.props;
+const { alternos = INICIO, sinProyecto = false, sistema } = Astro.props;
 const idioma = idiomaDe(Astro.url);
 // Fuera de la portada, los links a sus secciones llevan a la portada.
 const proyecto = aPortada(Astro.url, PROJECT_HREF);
-const T: Textos<{ nav: string; menu: string; abrir: string; cerrar: string; idioma: string }> = {
-  es: { nav: "Navegación", menu: "Menú", abrir: "Abrir menú", cerrar: "Cerrar menú", idioma: "Idioma" },
-  en: { nav: "Navigation", menu: "Menu", abrir: "Open menu", cerrar: "Close menu", idioma: "Language" },
-  pt: { nav: "Navegação", menu: "Menu", abrir: "Abrir menu", cerrar: "Fechar menu", idioma: "Idioma" },
+const T: Textos<{ nav: string; menu: string; abrir: string; cerrar: string; idioma: string; salir: string }> = {
+  es: {
+    nav: "Navegación",
+    menu: "Menú",
+    abrir: "Abrir menú",
+    cerrar: "Cerrar menú",
+    idioma: "Idioma",
+    salir: "Cerrar sesión",
+  },
+  en: { nav: "Navigation", menu: "Menu", abrir: "Open menu", cerrar: "Close menu", idioma: "Language", salir: "Sign out" },
+  pt: { nav: "Navegação", menu: "Menu", abrir: "Abrir menu", cerrar: "Fechar menu", idioma: "Idioma", salir: "Sair" },
 };
 const t = T[idioma];
 
@@ -54,11 +68,26 @@ const PREGUNTA =
 // (src/lib/meet.ts, src/data/sistemas.ts y src/lib/idioma.ts).
 const ABAJO = "m7 10 5 5 5-5";
 
+// Cerrar sesión: una puerta con la flecha saliendo (log-out de Lucide,
+// licencia ISC), también de trazo.
+const SALIR = ["m16 17 5-5-5-5", "M21 12H9", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"];
+
 const ARROW_UP =
   "M480-496 340-356q-18 18-44 18t-44-18q-18-18-18-44t18-44l183-183q19-19 45-19t45 19l183 183q18 18 18 44t-18 44q-18 18-44 18t-44-18L480-496Z";
 ---
 
-<div class="top-bar">
+<div class:list={["top-bar", { "con-sistemas": sistema }]} data-sin-proyecto={sinProyecto ? "" : undefined}>
+  {
+    /* En Monitor y Guardia, dos lugares vacíos a los costados: al bajar, la
+       página de un proyecto acomoda acá sus botones (volver, a la
+       izquierda; Testimonio, Nota y Agendar meet, a la derecha). Ver
+       components/ProyectoMonitor.astro. */
+    sistema && (
+      <div class="top-acople" data-acople="izq">
+        <div class="top-acople-pista" />
+      </div>
+    )
+  }
   <nav class="site-menu" aria-label={t.nav}>
     <button
       class="menu-toggle"
@@ -68,11 +97,12 @@ const ARROW_UP =
       aria-label={t.abrir}
       data-abrir={t.abrir}
       data-cerrar={t.cerrar}
+      data-inicio={INICIO[idioma]}
     >
       <svg class="menu-arrow" viewBox="0 -960 960 960" aria-hidden="true" focusable="false">
         <path fill="currentColor" d={ARROW_UP}></path>
       </svg>
-      <span class="menu-label">{t.menu}</span>
+      <span class="menu-label"><span>{t.menu}</span></span>
     </button>
 
     <ul class="menu-list" id="menu-list">
@@ -139,7 +169,7 @@ const ARROW_UP =
               {
                 SISTEMAS.map((sistema, j) => (
                   <li style={`--j:${j}`}>
-                    <a class="desplegable-opcion" href={sistema.href || undefined}>
+                    <a class="desplegable-opcion" href={sistema.href[idioma]}>
                       <svg class="trazo desplegable-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         {sistema.icono.map((d) => (
                           <path d={d} />
@@ -203,21 +233,91 @@ const ARROW_UP =
           </div>
         </div>
       </li>
+      {
+        /* En Monitor y Guardia, con sesión: abajo de todo, en rojo, cerrarla.
+           Se manda a la misma página (ver src/lib/acceso.ts). */
+        sistema && (
+          <li style={`--i:${NAV.length + 5}`}>
+            <form class="menu-salir" method="post">
+              <input type="hidden" name="accion" value="salir" />
+              <button class="menu-link is-salir" type="submit">
+                <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  {SALIR.map((d) => (
+                    <path d={d} />
+                  ))}
+                </svg>
+                {t.salir}
+              </button>
+            </form>
+          </li>
+        )
+      }
     </ul>
   </nav>
 
   <!-- La columna arranca en 0 de ancho y se abre hasta el ancho del botón: así
        la flecha se corre sola hacia la izquierda y el par queda centrado. -->
-  <div class="top-join-slot">
-    <div class="top-join-track">
-      <a class="top-join" href={proyecto}>
-        <svg class="top-join-icon" viewBox={PROJECT_ICON_VIEWBOX} aria-hidden="true" focusable="false">
-          <path fill="currentColor" d={PROJECT_ICON_PATH}></path>
-        </svg>
-        <span class="top-join-label">{PROJECT_LABEL[idioma]}</span>
-      </a>
-    </div>
-  </div>
+  {
+    sistema && (
+      <nav class="top-sistemas" aria-label={SISTEMAS_LABEL[idioma]}>
+        {SISTEMAS.map((s) => (
+          <a
+            class="top-sistema"
+            href={s.href[idioma]}
+            data-sistema={s.id}
+            aria-current={s.id === sistema ? "page" : undefined}
+            draggable="false"
+          >
+            <svg class="trazo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              {s.icono.map((d) => (
+                <path d={d} />
+              ))}
+            </svg>
+            <span class="top-sistema-nombre"><span>{s.nombre}</span></span>
+          </a>
+        ))}
+        <!-- La bola, encima, con los dos copiados en lima: se ve lima justo
+             lo que tapa, aunque esté a mitad de camino (como el interruptor
+             de correo y WhatsApp en components/Contacto.astro). -->
+        <span class="top-sistemas-bola" aria-hidden="true">
+          <span class="top-sistemas-copia">
+            {SISTEMAS.map((s) => (
+              <span class="top-sistema">
+                <svg class="trazo" viewBox="0 0 24 24" focusable="false">
+                  {s.icono.map((d) => (
+                    <path d={d} />
+                  ))}
+                </svg>
+                <span class="top-sistema-nombre"><span>{s.nombre}</span></span>
+              </span>
+            ))}
+          </span>
+        </span>
+      </nav>
+    )
+  }
+  {
+    sistema && (
+      <div class="top-acople" data-acople="der">
+        <div class="top-acople-pista" />
+      </div>
+    )
+  }
+
+  {
+    !sinProyecto && (
+      <div class="top-join-slot">
+        <div class="top-join-track">
+          <a class="top-join" href={proyecto}>
+            <svg class="top-join-icon" viewBox={PROJECT_ICON_VIEWBOX} aria-hidden="true" focusable="false">
+              <path fill="currentColor" d={PROJECT_ICON_PATH} />
+            </svg>
+            <span class="top-join-label">{PROJECT_LABEL[idioma]}</span>
+          </a>
+        </div>
+      </div>
+    )
+  }
 </div>
 
 <!-- Fondo difuminado mientras el menú está abierto. -->
@@ -249,7 +349,21 @@ const ARROW_UP =
       if (!open) desplegables.forEach((item) => setLista(item, false));
     };
 
-    toggle.addEventListener("click", () => setOpen(!menu.classList.contains("is-open")));
+    // Con mouse la lista ya se abre al pasar por encima, así que el clic en
+    // "Menú" lleva al inicio, desde cualquier página: en la portada sube
+    // hasta arriba; en otra, va a la portada. En celular (sin mouse) tocarlo
+    // abre y cierra la lista, que si no no habría cómo abrirla.
+    const conMouse = matchMedia("(hover: hover) and (min-width: 601px)");
+    const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
+    toggle.addEventListener("click", () => {
+      if (!conMouse.matches) return setOpen(!menu.classList.contains("is-open"));
+      const inicio = toggle.dataset.inicio ?? "/";
+      setOpen(false);
+      if (location.pathname.replace(/\/?$/, "/") === inicio) {
+        history.replaceState(null, "", inicio);
+        scrollTo({ top: 0, behavior: sinMovimiento.matches ? "auto" : "smooth" });
+      } else location.assign(inicio);
+    });
     menu.addEventListener("mouseenter", () => toggle.setAttribute("aria-expanded", "true"));
     menu.addEventListener("mouseleave", () => setOpen(false));
     // Los links cierran el menú (también los de los sistemas; los idiomas,
@@ -264,8 +378,6 @@ const ARROW_UP =
     // otra abierta, cambia recién si el mouse se queda: yendo en diagonal
     // hacia la última opción de Sistemas se puede pasar un instante por
     // encima de la pastilla del idioma.
-    const conMouse = matchMedia("(hover: hover) and (min-width: 601px)");
-    const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
     const menuLista = menu.querySelector<HTMLElement>(".menu-list");
     desplegables.forEach((item) => {
       let cerrarLuego = 0;
@@ -346,11 +458,20 @@ const ARROW_UP =
   // "Iniciar proyecto" de arriba: aparece recién cuando el de la portada ya
   // quedó atrás, es decir, salió entero de la pantalla por arriba (mientras se
   // ve, aunque sea un pedazo, no hacen falta dos). Al volver a subir se
-  // esconde apenas el de la portada asoma. En páginas sin ese botón, siempre.
-  const bar = document.querySelector<HTMLElement>(".top-bar");
+  // esconde apenas el de la portada asoma. En páginas sin ese botón, siempre;
+  // en Monitor y Guardia, nunca (data-sin-proyecto).
+  const bar = document.querySelector<HTMLElement>(".top-bar:not([data-sin-proyecto])");
   const anchor = document.querySelector<HTMLElement>("[data-join-anchor]");
 
-  if (bar && !anchor) bar.classList.add("show-join");
+  if (bar && !anchor) {
+    // Viniendo de otra página de la web, ya está puesto: no se vuelve a
+    // estirar al cargar (ver "navegando" en layouts/Base.astro).
+    if (document.documentElement.classList.contains("navegando")) {
+      bar.classList.add("sin-animar");
+      requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.remove("sin-animar")));
+    }
+    bar.classList.add("show-join");
+  }
   if (bar && anchor) {
     new IntersectionObserver(([entry]) => {
       const passed = !entry.isIntersecting && entry.boundingClientRect.top < 0;
@@ -373,6 +494,9 @@ const ARROW_UP =
        mitad de la pantalla, y en celular "Iniciar proyecto" no entraría. */
     width: max-content;
     translate: -50% 0;
+    /* Al pasar de una página a otra queda quieta: no se funde con el resto
+       (ver @view-transition en styles/global.css). */
+    view-transition-name: barra;
   }
 
   /* La flecha queda por encima: el botón sale de atrás de ella. */
@@ -467,6 +591,253 @@ const ARROW_UP =
 
   .top-bar.show-join .top-join-label {
     transition-delay: 0.2s;
+  }
+
+  .top-bar.sin-animar :is(.top-join-slot, .top-join, .top-join-icon, .top-join-label) {
+    transition: none !important;
+  }
+
+  /* Monitor y Guardia (con sesión): al lado del Menú, una pastilla lima,
+     con sus colores, con los dos adentro. Sobre el que se está viendo, una
+     bola verde oscuro que se desliza con rebote al pasar al otro, como el
+     interruptor de correo y WhatsApp del contacto; el rebote se pasa de
+     largo por debajo del borde (la pastilla la recorta). */
+  .top-sistemas {
+    --lado: 0;
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: 52px;
+    margin-left: 10px;
+    padding: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--lima);
+  }
+
+  .top-sistemas:has(> a:nth-of-type(2)[aria-current]) {
+    --lado: 1;
+  }
+
+  .top-sistema {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 18px 0 14px;
+    border-radius: 999px;
+    color: var(--verde-oscuro);
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.2s ease;
+  }
+
+  .top-sistema svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+
+  a.top-sistema:not([aria-current]):hover {
+    background: color-mix(in oklab, var(--verde-oscuro) 12%, transparent);
+  }
+
+  /* La bola va encima (los clicks la atraviesan) y adentro lleva una copia
+     de los dos en lima, que se corre al revés que ella: las letras quedan
+     quietas y cambian de color justo en su borde. Las dos con el mismo
+     movimiento, para que no se desfasen. */
+  .top-sistemas-bola {
+    position: absolute;
+    z-index: 1;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc(50% - 4px);
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--verde-oscuro);
+    pointer-events: none;
+    translate: calc(var(--lado) * 100%) 0;
+    transition:
+      translate 0.55s var(--spring),
+      scale 0.2s ease;
+  }
+
+  .top-sistemas-copia {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 200%;
+    translate: calc(var(--lado) * -50%) 0;
+    transition: translate 0.55s var(--spring);
+  }
+
+  .top-sistemas-copia .top-sistema {
+    color: var(--lima);
+  }
+
+  /* Apretando, la bola se achica un poco. */
+  .top-sistemas:active .top-sistemas-bola {
+    scale: 0.96;
+  }
+
+  .top-sistemas:has(:focus-visible) {
+    outline: 2px solid var(--azul);
+    outline-offset: 3px;
+  }
+
+  a.top-sistema:focus-visible {
+    outline: none;
+  }
+
+  @media (max-width: 600px) {
+    .top-sistemas {
+      margin-left: 8px;
+    }
+
+    .top-sistema {
+      gap: 5px;
+      padding: 0 12px 0 10px;
+      font-size: 1rem;
+    }
+  }
+
+  /* Celulares más angostos que un iPhone: solo los íconos (los nombres
+     quedan para los lectores de pantalla; el título de abajo dice cuál
+     es). */
+  @media (max-width: 374px) {
+    .top-sistema {
+      padding: 0 12px;
+    }
+
+    .top-sistema-nombre {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .top-sistemas-bola,
+    .top-sistemas-copia {
+      transition: none;
+    }
+  }
+
+  /* Los lugares de los costados (Monitor y Guardia): de 0 al ancho de lo
+     que tengan, como "Iniciar proyecto". Lo que entra queda pegado al Menú
+     (a la izquierda) o a Guardia (a la derecha). */
+  .top-bar {
+    --acople-curva: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .top-acople {
+    display: flex;
+    width: 0;
+    align-self: center;
+    transition: width 0.55s var(--acople-curva);
+  }
+
+  .top-acople[data-acople="izq"] {
+    justify-content: flex-end;
+  }
+
+  /* El ancho que va a tener lo de adentro ya achicado (lo mide
+     src/lib/acople.ts): crece derecho hasta ahí. */
+  .top-acople.tiene {
+    width: var(--ancho, auto);
+  }
+
+  /* Lo de adentro, de su ancho: mientras el lugar crece, sobresale (a la
+     izquierda, hacia afuera). */
+  .top-acople-pista {
+    display: flex;
+    flex: none;
+  }
+
+  .top-acople[data-acople="izq"] .top-acople-pista {
+    justify-content: flex-end;
+  }
+
+  .top-acople-pista > :global(*) {
+    flex: none;
+    width: max-content;
+  }
+
+  .top-acople[data-acople="izq"] .top-acople-pista > :global(*) {
+    margin-right: 6px;
+  }
+
+  .top-acople[data-acople="der"] .top-acople-pista > :global(*) {
+    margin-left: 6px;
+  }
+
+  /* Los textos de "Menú", Monitor y Guardia se pueden cerrar de costado
+     (1fr → 0fr): con los botones de un proyecto a los costados, en
+     celular, quedan solo los íconos para que todo entre en un renglón. */
+  .menu-label,
+  .top-sistema-nombre {
+    display: grid;
+    grid-template-columns: 1fr;
+    transition:
+      grid-template-columns 0.55s var(--acople-curva),
+      opacity 0.3s ease;
+  }
+
+  .menu-label > span,
+  .top-sistema-nombre > span {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  @media (max-width: 600px) {
+    .top-bar .menu-toggle,
+    .top-bar .top-sistemas,
+    .top-bar .top-sistema {
+      transition-property: background-color, transform, padding, gap, margin;
+      transition-duration: 0.15s, 0.25s, 0.55s, 0.55s, 0.55s;
+      transition-timing-function: ease, cubic-bezier(0.34, 1.56, 0.64, 1), var(--acople-curva), var(--acople-curva),
+        var(--acople-curva);
+    }
+
+    .top-bar.con-acople .menu-label,
+    .top-bar.con-acople .top-sistema-nombre {
+      grid-template-columns: 0fr;
+      opacity: 0;
+    }
+
+    .top-bar.con-acople .menu-toggle {
+      gap: 0;
+      padding: 0 10px;
+    }
+
+    .top-bar.con-acople .top-sistemas {
+      margin-left: 6px;
+    }
+
+    .top-bar.con-acople .top-sistema {
+      gap: 0;
+      padding: 0 10px;
+    }
+  }
+
+  /* Al cargar ya abajo, o al girar el celular: se acomoda sin animar. */
+  .top-bar.sin-acople-animado,
+  .top-bar.sin-acople-animado :global(*) {
+    transition: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .top-bar :is(.top-acople, .menu-label, .top-sistema-nombre, .menu-toggle, .top-sistemas, .top-sistema) {
+      transition: none;
+    }
   }
 
   /* Con el menú abierto, toda la web de atrás queda difuminada y oscurecida.
@@ -611,17 +982,17 @@ const ARROW_UP =
       mask-image: linear-gradient(to bottom, transparent, #000 28px);
     }
 
-    .top-bar.show-join .menu-list {
+    .top-bar:is(.show-join, .con-sistemas) .menu-list {
       left: -24px;
       translate: none;
       align-items: flex-start;
     }
 
-    .top-bar.show-join .menu-list > li {
+    .top-bar:is(.show-join, .con-sistemas) .menu-list > li {
       transform-origin: left top;
     }
 
-    .top-bar.show-join .desplegable {
+    .top-bar:is(.show-join, .con-sistemas) .desplegable {
       align-items: flex-start;
     }
   }
@@ -681,6 +1052,24 @@ const ARROW_UP =
     background: color-mix(in oklab, var(--azul) 85%, var(--blanco));
   }
 
+  /* "Cerrar sesión": la misma pastilla, en rojo con texto e ícono rojo
+     oscuro. El formulario no ocupa lugar: queda solo el botón. */
+  .menu-salir {
+    display: contents;
+  }
+
+  .menu-link.is-salir {
+    border: 0;
+    background: var(--rojo);
+    color: color-mix(in oklab, var(--rojo) 30%, #000);
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .menu-link.is-salir:hover {
+    background: color-mix(in oklab, var(--rojo) 85%, var(--blanco));
+  }
+
   /* Sistemas e idioma: la misma pastilla, oscura y con texto claro, con una
      flecha que señala para dónde se abre su lista: abajo en celular, a la
      derecha en pantallas más anchas. */
@@ -689,6 +1078,13 @@ const ARROW_UP =
     display: flex;
     flex-direction: column;
     align-items: center;
+  }
+
+  /* Abierta, su lista queda por delante de las pastillas que siguen (cada
+     una es su propia capa, por la animación, y la de más abajo se dibuja
+     encima: "Cerrar sesión" tapaba la esquina de los idiomas). */
+  .desplegable.is-open {
+    z-index: 2;
   }
 
   .menu-link.is-desplegable {
@@ -952,9 +1348,15 @@ const ARROW_UP =
     outline-offset: 3px;
   }
 
+  /* Aparecen al entrar a la web; viniendo de otra página de la web ya
+     están ("navegando", ver layouts/Base.astro). */
   @media (prefers-reduced-motion: no-preference) {
-    .menu-toggle {
+    :global(html:not(.navegando)) .menu-toggle {
       animation: menu-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s backwards;
+    }
+
+    :global(html:not(.navegando)) .top-sistemas {
+      animation: menu-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards;
     }
   }
 

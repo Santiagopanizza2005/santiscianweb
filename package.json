@@ -16,6 +16,7 @@
     "astro": "^7.4.14",
     "d3-geo": "^3.1.2",
     "hls.js": "^1.7.5",
+    "pdfjs-dist": "^6.5.438",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   },

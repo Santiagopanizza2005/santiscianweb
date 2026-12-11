@@ -1,0 +1,14 @@
+---
+// Un proyecto en Monitor, en inglés. La página la arma
+// src/components/ProyectoMonitor.astro; quién entra y qué ve,
+// src/lib/acceso.ts. Corre en el servidor: revisa la sesión cada vez.
+import ProyectoMonitor from "../../../components/ProyectoMonitor.astro";
+import { abrirProyecto } from "../../../lib/acceso";
+
+export const prerender = false;
+
+const estado = await abrirProyecto(Astro, Astro.params.id);
+if (estado instanceof Response) return estado;
+---
+
+<ProyectoMonitor estado={estado} id={Astro.params.id ?? ""} />
