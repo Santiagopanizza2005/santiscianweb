@@ -29,6 +29,14 @@ import type { Detalle, Proyecto } from "./proyectos";
 
 /** En producción, con el prefijo __Host-: solo por HTTPS y solo de este dominio. */
 const COOKIE = import.meta.env.PROD ? "__Host-ublyo_acceso" : "ublyo_acceso";
+/** Las mismas opciones al ponerla y al borrarla. */
+const OPCIONES = { httpOnly: true, secure: import.meta.env.PROD, sameSite: "lax", path: "/" } as const;
+/**
+ * Borra la cookie de la sesión. Con las mismas opciones con que se puso: con
+ * el prefijo __Host-, el navegador ignora el borrado si no dice Secure (y la
+ * sesión quedaba abierta).
+ */
+const borrar = (cookies: AstroCookies): void => cookies.delete(COOKIE, OPCIONES);
 /** Los tokens que da Supabase: 64 caracteres hexadecimales. */
 const TOKEN = /^[0-9a-f]{64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -80,7 +88,7 @@ export function tokenDe(cookies: AstroCookies): string | null {
   const token = cookies.get(COOKIE)?.value;
   if (!token) return null;
   if (!TOKEN.test(token)) {
-    cookies.delete(COOKIE, { path: "/" });
+    borrar(cookies);
     return null;
   }
   return token;
@@ -112,7 +120,7 @@ export async function abrir(Astro: AstroGlobal): Promise<Estado | Response> {
   try {
     const panel = await rpc<{ cliente: string; proyectos: Proyecto[] } | null>("client_access_panel", { p_token: token });
     if (!panel) {
-      cookies.delete(COOKIE, { path: "/" });
+      borrar(cookies);
       return { tipo: "entrar" };
     }
     return { tipo: "panel", cliente: panel.cliente, proyectos: panel.proyectos ?? [] };
@@ -157,7 +165,7 @@ export async function abrirProyecto(Astro: AstroGlobal, id: string | undefined):
       p_project: id.toLowerCase(),
     });
     if (!datos) {
-      cookies.delete(COOKIE, { path: "/" });
+      borrar(cookies);
       return Astro.redirect(monitor);
     }
     if (!datos.proyecto) {
@@ -187,7 +195,7 @@ async function formulario(Astro: AstroGlobal): Promise<Estado | Response> {
     if (token && TOKEN.test(token) && !esMuestra(token)) {
       await rpc("client_access_logout", { p_token: token }).catch((e) => console.error("No se cerró la sesión en Supabase:", e));
     }
-    cookies.delete(COOKIE, { path: "/" });
+    borrar(cookies);
     return Astro.redirect(url.pathname, 303);
   }
 
@@ -199,10 +207,7 @@ async function formulario(Astro: AstroGlobal): Promise<Estado | Response> {
   // La de muestra: una sesión de 12 horas que no pasa por Supabase.
   if (await esClaveMuestra(clave.slice(0, 200))) {
     cookies.set(COOKIE, MUESTRA_TOKEN, {
-      httpOnly: true,
-      secure: import.meta.env.PROD,
-      sameSite: "lax",
-      path: "/",
+      ...OPCIONES,
       expires: new Date(Date.now() + 12 * 60 * 60 * 1000),
     });
     return Astro.redirect(url.pathname, 303);
@@ -214,10 +219,7 @@ async function formulario(Astro: AstroGlobal): Promise<Estado | Response> {
       return { tipo: "entrar", error: entrada.motivo };
     }
     cookies.set(COOKIE, entrada.token, {
-      httpOnly: true,
-      secure: import.meta.env.PROD,
-      sameSite: "lax",
-      path: "/",
+      ...OPCIONES,
       expires: new Date(entrada.vence),
     });
     return Astro.redirect(url.pathname, 303);
