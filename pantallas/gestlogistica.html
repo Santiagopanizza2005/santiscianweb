@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- Gestlogística: el agente que calcula la rentabilidad real de cada
+     cliente (lo facturado menos todos los costos de cada operación). Arriba,
+     el mes en tres números; abajo, el margen de cada cliente y lo que el
+     agente encontró en los que dejan pérdida. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #2fa874; --marca-oscura: #211d5c; --marca-suave: #e5f6ee;
+    --g0: #14113d; --g1: #2a2575; --g2: #3eba83; --g3: #c8f5dc;
+    --verde-marca: #3eba83;
+  }
+  .grilla { grid-template-columns: 1fr 292px; grid-template-rows: 112px 1fr; }
+
+  /* Los tres números del mes. */
+  .numeros { grid-column: span 2; flex-direction: row; padding: 16px 0; }
+  .numero { flex: 1; display: flex; flex-direction: column; padding: 0 24px; border-left: 1px solid var(--linea); }
+  .numero:first-child { border-left: 0; }
+  .numero .num-l { margin-top: auto; font-size: 40px; }
+  .numero small.pie { margin-top: 6px; font-size: 12px; color: var(--tinta-2); white-space: nowrap; }
+  .meta { position: relative; height: 10px; margin-top: 10px; border-radius: 999px; background: var(--hueco); }
+  .meta i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+  .meta em { position: absolute; top: -4px; width: 2px; height: 18px; border-radius: 1px; background: var(--tinta); }
+
+  /* El margen de cada cliente. */
+  .clientes { padding-bottom: 10px; }
+  .filas { position: relative; display: flex; flex-direction: column; justify-content: space-between; flex: 1; margin-top: 8px; }
+  .fila-c { position: relative; display: grid; grid-template-columns: 150px 1fr 46px; align-items: center; gap: 10px; height: 22px; font-size: 12px; }
+  .fila-c .nombre { color: var(--tinta-2); white-space: nowrap; }
+  .fila-c .pct { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fila-c.pierde .pct { color: var(--rojo); }
+  .pista { position: relative; height: 100%; }
+  .pista .cero { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--linea-2); }
+  .pista i { position: absolute; top: 5px; height: 12px; border-radius: 999px; }
+  .fila-c.foco { isolation: isolate; }
+  .fila-c.foco::before { content: ""; position: absolute; z-index: -1; inset: -2px -8px; border-radius: 10px; background: var(--rojo-suave); }
+  .fila-c.foco .nombre { color: var(--tinta); font-weight: 600; }
+
+  /* El agente. */
+  .agente { padding: 18px; display: flex; flex-direction: column; }
+  .agente .num-xl { margin-top: 20px; font-size: 46px; }
+  .agente p { margin-top: 8px; font-size: 13px; line-height: 1.45; }
+  .perdidas { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+  .perdida { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); font-size: 12.5px; }
+  .perdida b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .perdida .ic { width: 14px; height: 14px; color: #ffb3a8; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo"><img src="../public/proyectos/logos/gestlogistica.svg" alt="" style="height:28px"></div>
+    <div class="menu"><span>Inicio</span><span class="activo">Rentabilidad</span><span>Clientes</span><span>Operaciones</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#86efac;--a2:#211d5c">AP</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Rentabilidad por cliente</h1>
+      <p>Lo facturado menos todos los costos de cada operación: fletes, bodegaje, demoras y reentregas.</p>
+    </div>
+    <div class="der">
+      <span class="boton"><i class="ic ic-calendario"></i> Noviembre 2026</span>
+      <span class="boton negro"><i class="ic ic-bajar"></i> Exportar</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="tarjeta numeros">
+      <div class="numero">
+        <span class="etiqueta">Facturado</span>
+        <div class="num-l">US$ 214,600</div>
+        <small class="pie"><span class="sube" style="font-weight:600">+8.2 %</span> vs octubre</small>
+      </div>
+      <div class="numero">
+        <span class="etiqueta">Margen real</span>
+        <div class="fila" style="margin-top:auto;gap:18px;align-items:flex-end">
+          <div class="num-l" style="font-size:40px">10.4<small>%</small></div>
+          <div class="crece" style="padding-bottom:6px">
+            <div class="meta"><i style="left:0;width:52%;background:var(--verde-marca)"></i><i class="rayado" style="--c:#e5484d;left:52%;width:35.5%;border-radius:0 999px 999px 0"></i><em style="left:87.5%"></em></div>
+          </div>
+        </div>
+        <small class="pie">Según tarifas debería ser 17.5 %</small>
+      </div>
+      <div class="numero">
+        <span class="etiqueta">Clientes con pérdida</span>
+        <div class="num-l baja">3<small>de 21</small></div>
+        <small class="pie"><span class="baja" style="font-weight:600">−US$ 2,920</span> en el mes</small>
+      </div>
+    </section>
+
+    <section class="tarjeta clientes">
+      <div class="tarjeta-cab"><h2>Margen real por cliente</h2><div class="der"><div class="segmentado" style="box-shadow:none;background:var(--hueco);padding:3px"><span class="activo" style="height:26px">US$</span><span style="height:26px">% margen</span></div></div></div>
+      <div class="filas" id="filas"></div>
+    </section>
+
+    <section class="agente">
+      <div class="fila"><span class="agente-pill"><i class="ic ic-chispa"></i> Agente de rentabilidad</span></div>
+      <div class="num-xl">US$ 1,580</div>
+      <p class="suave">de bodegaje y reentregas que no se facturaron. Es lo que hace perder a estos 3 clientes.</p>
+      <div class="perdidas">
+        <div class="perdida"><i class="ic ic-alerta"></i> Ferretería El Constructor <b>−1,940</b></div>
+        <div class="perdida"><i class="ic ic-alerta"></i> Calzado Ambato <b>−720</b></div>
+        <div class="perdida"><i class="ic ic-alerta"></i> Vidrios del Norte <b>−260</b></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  const clientes = [
+    ["Importadora Andina", 5520, "20.6"], ["TecnoHogar Quito", 4230, "23.0"], ["Repuestos Pichincha", 2760, "18.5"],
+    ["Distribuidora El Ángel", 2650, "13.5"], ["Agroinsumos Sierra", 1910, "12.6"], ["Textiles Otavalo", 1640, "15.9"],
+    ["Cosmética Equinoccio", 1330, "11.0"], ["Muebles Cumbayá", 960, "7.1"], ["Vidrios del Norte", -260, "−2.2"],
+    ["Calzado Ambato", -720, "−4.9"], ["Ferretería El Constructor", -1940, "−9.0"],
+  ];
+  const min = -2600, max = 6000, rango = max - min, cero = (-min / rango) * 100;
+  const filas = document.getElementById("filas");
+  for (const [nombre, v, pct] of clientes) {
+    const f = document.createElement("div");
+    f.className = `fila-c${v < 0 ? " pierde" : ""}${v === -1940 ? " foco" : ""}`;
+    const ancho = (Math.abs(v) / rango) * 100;
+    const barra = v >= 0
+      ? `<i style="left:${cero}%;width:${ancho}%;background:var(--verde-marca)"></i>`
+      : `<i class="rayado" style="--c:#e5484d;left:${cero - ancho}%;width:${ancho}%"></i>`;
+    f.innerHTML = `<span class="nombre">${nombre}</span><span class="pista"><span class="cero" style="left:${cero}%"></span>${barra}</span><span class="pct">${pct} %</span>`;
+    filas.append(f);
+    if (v === -1940) {
+      const g = document.createElement("span");
+      g.className = "globo";
+      g.style.cssText = `left:calc(160px + (100% - 216px) * ${cero / 100} + 12px);top:50%;transform:translateY(-50%);height:26px`;
+      g.innerHTML = `<b style="color:var(--rojo)">−US$ 1,940</b> demoras en bodega`;
+      f.append(g);
+    }
+  }
+</script>
+</body>
+</html>

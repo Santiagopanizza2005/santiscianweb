@@ -12,8 +12,9 @@
 // - servicio: qué le hicimos ("Agente de IA").
 // - logo / imagen: lo que se ve en la pantalla del marco. imagen es la
 //   pantalla del agente (16:10), en public/proyectos/pantallas/, en dos
-//   anchos: <nombre>-1000.webp y <nombre>-2000.webp (salen de los PNG
-//   "-ui" de exports/ de "Pantallas agentes IA"). Si no hay, el logo de la
+//   anchos: <nombre>-1000.webp y <nombre>-2000.webp (salen de los HTML de
+//   pantallas/ con scripts/pantallas.mjs; la de Izrastzoff es una captura
+//   del producto real). Si no hay, el logo de la
 //   empresa (en public/proyectos/logos/, copia de logos-empresas/svg/color/;
 //   se muestra en blanco) o, si no tiene logo, su nombre.
 // - resumen: debajo del título de su página, qué es la empresa y qué

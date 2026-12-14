@@ -1,0 +1,177 @@
+<!doctype html>
+<!-- Indioquímica: el agente que anticipa la reposición de cada cliente y
+     prepara los certificados de análisis. A la izquierda, el agente con los
+     pedidos para confirmar hoy; a la derecha, el stock estimado de un
+     cliente (cuándo se le termina y cuándo llega el pedido sugerido), la
+     semana y el certificado del lote. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #5aa80f; --marca-oscura: #00405c; --marca-suave: #eef8e2;
+    --g0: #002f45; --g1: #0b5a64; --g2: #6cbf23; --g3: #e3f7a8;
+    --lima: #79c61d;
+  }
+  .grilla { grid-template-columns: 292px 1fr 1fr; grid-template-rows: 1.12fr 1fr; }
+
+  /* El agente. */
+  .agente { grid-row: span 2; padding: 18px; display: flex; flex-direction: column; }
+  .agente .grande { margin-top: 18px; display: flex; align-items: baseline; gap: 10px; }
+  .agente .grande .num-xl { font-size: 76px; }
+  .agente .grande span { font-size: 19px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+  .agente p { margin-top: 10px; font-size: 13px; line-height: 1.45; }
+  .pedidos { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+  .ped { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+  .ped .ok { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--marca-oscura); flex: none; }
+  .ped .ok .ic { width: 12px; height: 12px; }
+  .ped b { display: block; font-size: 12.5px; font-weight: 600; }
+  .ped small { display: block; font-size: 11px; color: rgba(255, 255, 255, 0.72); }
+  .ped .kg { margin-left: auto; font-size: 13px; font-weight: 600; }
+  .agente .boton { margin-top: 12px; width: 100%; }
+
+  /* El stock de un cliente. */
+  .stock { grid-column: span 2; }
+  .stock .cli b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
+  .stock .cli span { font-size: 12.5px; color: var(--tinta-2); }
+  .stock svg { display: block; width: 100%; flex: 1; min-height: 0; margin-top: 4px; }
+
+  /* La semana: una cápsula por día, llena según los pedidos. */
+  .dias { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: auto; }
+  .dia { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+  .capsula { position: relative; height: 66px; border-radius: 14px; overflow: hidden; background: #eef1ea; }
+  .capsula i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 14px; }
+  .capsula b { position: absolute; top: 7px; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 650; color: var(--tinta-2); }
+  .dia.hoy .capsula b { color: var(--tinta); }
+  .dia small { text-align: center; font-size: 11.5px; color: var(--tinta-3); }
+  .dia.hoy small { color: var(--tinta); font-weight: 600; }
+
+  /* El certificado. */
+  .cert .hoja { margin-top: auto; border-radius: 14px; background: var(--hueco); padding: 10px 12px 4px; }
+  .cert .hoja .t { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--tinta-2); margin-bottom: 4px; }
+  .cert .hoja .t b { color: var(--tinta); }
+  .ensayo { display: grid; grid-template-columns: 1fr auto 18px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--linea); font-size: 12.5px; }
+  .ensayo:first-of-type { border-top: 0; }
+  .ensayo span { color: var(--tinta-2); }
+  .ensayo b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ensayo .ic { width: 14px; height: 14px; color: var(--verde); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo"><img src="../public/proyectos/logos/indioquimica.svg" alt="" style="height:27px"></div>
+    <div class="menu"><span>Inicio</span><span class="activo">Reposiciones</span><span>Clientes</span><span>Certificados</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#bef264;--a2:#0b5a64">LF</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Reposiciones de la semana</h1>
+      <p>Del 14 al 18 de diciembre · según el ritmo de compra de cada cliente</p>
+    </div>
+    <div class="der">
+      <span class="boton"><i class="ic ic-izq" style="color:var(--tinta-3)"></i> 14 – 18 dic <i class="ic ic-der" style="color:var(--tinta-3)"></i></span>
+      <span class="boton negro"><i class="ic ic-plus"></i> Nuevo pedido</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="agente">
+      <span class="agente-pill" style="align-self:flex-start"><i class="ic ic-chispa"></i> Agente de reposición</span>
+      <div class="grande"><div class="num-xl">3</div><span>pedidos para<br>confirmar hoy</span></div>
+      <p class="suave">Llegan el jueves, antes de que esos clientes se queden sin stock.</p>
+      <div class="pedidos">
+        <div class="ped"><span class="ok"><i class="ic ic-check"></i></span><div><b>Pinturas del Plata</b><small>sin stock el vie 18</small></div><span class="kg">800 kg</span></div>
+        <div class="ped"><span class="ok"><i class="ic ic-check"></i></span><div><b>Aguas del Litoral</b><small>sin stock el vie 18</small></div><span class="kg">12 t</span></div>
+        <div class="ped"><span class="ok"><i class="ic ic-check"></i></span><div><b>Hogar Limpio</b><small>sin stock el sáb 19</small></div><span class="kg">6 t</span></div>
+      </div>
+      <span class="boton">Confirmar los 3 <i class="ic ic-flecha"></i></span>
+    </section>
+
+    <section class="tarjeta stock">
+      <div class="tarjeta-cab">
+        <div class="cli"><b>Pinturas del Plata S.A.</b><span>Dispersante acrílico DA-40 · pide 800 kg cada 21 días</span></div>
+        <div class="der"><span class="chip marca"><span class="punto" style="color:var(--lima)"></span> Confirmar hoy</span></div>
+      </div>
+      <svg id="grafico"></svg>
+    </section>
+
+    <section class="tarjeta">
+      <div class="tarjeta-cab"><h2>Esta semana</h2><div class="der"><span class="redondo chico"><i class="ic ic-mas"></i></span></div></div>
+      <div class="num-l" style="margin-top:2px">10<small>pedidos sugeridos</small></div>
+      <div class="dias">
+        <div class="dia hoy"><div class="capsula"><i style="height:100%;background:var(--lima)"></i><b>3</b></div><small>Lun</small></div>
+        <div class="dia"><div class="capsula"><i class="rayado" style="--c:#00405c;height:66%"></i><b>2</b></div><small>Mar</small></div>
+        <div class="dia"><div class="capsula"><i class="rayado" style="--c:#00405c;height:66%"></i><b>2</b></div><small>Mié</small></div>
+        <div class="dia"><div class="capsula"><i class="rayado" style="--c:#00405c;height:33%"></i><b>1</b></div><small>Jue</small></div>
+        <div class="dia"><div class="capsula"><i class="rayado" style="--c:#00405c;height:66%"></i><b>2</b></div><small>Vie</small></div>
+      </div>
+    </section>
+
+    <section class="tarjeta cert">
+      <div class="tarjeta-cab"><h2>Certificado de análisis</h2><div class="der"><span class="chip ok chico"><i class="ic ic-check"></i> Listo</span></div></div>
+      <div class="hoja">
+        <div class="t"><span>Lote <b>2611-DA40</b></span><span>Dispersante DA-40</span></div>
+        <div class="ensayo"><span>pH (sol. 10 %)</span><b>8,2</b><i class="ic ic-check"></i></div>
+        <div class="ensayo"><span>Viscosidad</span><b>450 cP</b><i class="ic ic-check"></i></div>
+        <div class="ensayo"><span>Sólidos</span><b>40,1 %</b><i class="ic ic-check"></i></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  // Stock estimado de Pinturas del Plata (día 0 = 10 de agosto; hoy, 14 de
+  // diciembre, es el día 126). Baja con el consumo y sube con cada entrega.
+  const svg = document.getElementById("grafico");
+  const W = svg.clientWidth, H = svg.clientHeight;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const d0 = 30, d1 = 138, arriba = 44, base = H - 24;
+  const x = (d) => 4 + ((d - d0) / (d1 - d0)) * (W - 94);
+  const y = (kg) => base - (kg / 900) * (base - arriba);
+  const real = [[30, 678], [45, 110], [45, 890], [66, 95], [66, 915], [87, 130], [87, 880], [108, 100], [108, 840], [126, 154]];
+  const camino = (pts) => pts.map(([d, kg], i) => `${i ? "L" : "M"}${x(d).toFixed(1)} ${y(kg).toFixed(1)}`).join(" ");
+  const ns = (t, a, texto) => {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", t);
+    for (const k in a) e.setAttribute(k, a[k]);
+    if (texto) e.textContent = texto;
+    svg.append(e);
+    return e;
+  };
+  ns("defs", {}).innerHTML = `<linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#79c61d" stop-opacity=".34"/><stop offset="1" stop-color="#79c61d" stop-opacity="0"/></linearGradient>`;
+  ns("line", { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, stroke: "#e6e8ec" });
+  ns("line", { x1: 0, x2: W, y1: y(450), y2: y(450), stroke: "#f0f1f4" });
+  const texto = { "font-family": "Inter", "font-size": 11, fill: "#9a9dab" };
+  [["oct", 52], ["nov", 83], ["dic", 113]].forEach(([m, d]) => ns("text", { ...texto, x: x(d), y: H - 5, "text-anchor": "middle" }, m));
+  ns("path", { d: `${camino(real)} L${x(126)} ${base} L${x(30)} ${base} Z`, fill: "url(#ar)" });
+  ns("path", { d: camino(real), fill: "none", stroke: "#5aa80f", "stroke-width": 2.4, "stroke-linejoin": "round" });
+  [45, 66, 87].forEach((d, i) => ns("circle", { cx: x(d), cy: y([890, 915, 880][i]), r: 3.2, fill: "#fff", stroke: "#5aa80f", "stroke-width": 2 }));
+  ns("circle", { cx: x(108), cy: y(840), r: 3.2, fill: "#fff", stroke: "#5aa80f", "stroke-width": 2 });
+  // Hoy.
+  ns("line", { x1: x(126), x2: x(126), y1: 8, y2: base, stroke: "#0c0d12", "stroke-dasharray": "2 3", "stroke-opacity": 0.55 });
+  ns("text", { ...texto, x: x(126), y: H - 5, "text-anchor": "middle", fill: "#0c0d12", "font-weight": 650 }, "Hoy");
+  // Sin pedido: se queda sin stock el viernes 18.
+  ns("path", { d: camino([[126, 154], [130, 0], [133, 0]]), fill: "none", stroke: "#e5484d", "stroke-width": 2, "stroke-dasharray": "4 4" });
+  ns("circle", { cx: x(130), cy: y(0), r: 4.5, fill: "#e5484d", stroke: "#fff", "stroke-width": 2 });
+  ns("text", { ...texto, x: x(133) + 8, y: base + 4, fill: "#e5484d", "font-weight": 600 }, "sin stock vie 18");
+  // Con el pedido sugerido: llega el jueves 17 y vuelve a subir.
+  ns("path", { d: `${camino([[129, 40], [129, 840], [138, 497]])} L${x(138)} ${base} L${x(129)} ${base} Z`, fill: "url(#ar)", opacity: 0.6 });
+  ns("path", { d: camino([[126, 154], [129, 40], [129, 840], [138, 497]]), fill: "none", stroke: "#5aa80f", "stroke-width": 2.4, "stroke-dasharray": "5 4" });
+  ns("circle", { cx: x(129), cy: y(840), r: 10, fill: "#79c61d", "fill-opacity": 0.25 });
+  ns("circle", { cx: x(129), cy: y(840), r: 5.5, fill: "#79c61d", stroke: "#fff", "stroke-width": 2.5 });
+  // El globo, encima del gráfico.
+  const caja = svg.getBoundingClientRect(), padre = svg.parentElement.getBoundingClientRect();
+  const g = document.createElement("span");
+  g.className = "globo";
+  g.innerHTML = `<span class="punto" style="color:#79c61d"></span><b>Pedido sugerido</b> · llega jue 17`;
+  svg.parentElement.append(g);
+  g.style.left = `${caja.left - padre.left + x(129) + 26 - g.offsetWidth}px`;
+  g.style.top = `${caja.top - padre.top + y(840) - 40}px`;
+</script>
+</body>
+</html>

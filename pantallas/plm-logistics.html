@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- PLM Logistics: el agente que arma y valida el complemento Carta Porte de
+     cada viaje antes de timbrar. A la izquierda, el agente con las 10
+     validaciones; a la derecha, cada validación y las dos correcciones que
+     propone. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #2563eb; --marca-oscura: #0d1b3e; --marca-suave: #eaf0fe;
+    --g0: #0a1230; --g1: #1e3a8a; --g2: #3b82f6; --g3: #fda4af;
+  }
+  .grilla { grid-template-columns: 300px 1fr 1fr; grid-template-rows: 194px 1fr; }
+  .logo-plm { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; font-size: 10px; font-weight: 800; color: #fff; background: linear-gradient(145deg, #3b82f6, #0d1b3e); }
+
+  /* El agente. */
+  .agente { grid-row: span 2; padding: 18px; display: flex; flex-direction: column; }
+  .anillo { position: relative; width: 168px; height: 168px; margin: 18px auto 0; }
+  .anillo svg { width: 100%; height: 100%; }
+  .anillo .centro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .anillo .centro b { font-size: 44px; font-weight: 500; letter-spacing: -0.05em; line-height: 1; }
+  .anillo .centro small { margin-top: 4px; font-size: 12px; color: rgba(255, 255, 255, 0.75); }
+  .agente h3 { margin-top: 16px; font-size: 21px; font-weight: 600; letter-spacing: -0.025em; }
+  .agente p { margin-top: 6px; font-size: 12.5px; line-height: 1.45; }
+  .agente .boton { width: 100%; margin-top: auto; }
+  .agente .bloqueado { display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; margin-top: 8px; border-radius: 999px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+  .agente .bloqueado .ic { width: 14px; height: 14px; }
+
+  /* Las validaciones. */
+  .validaciones { grid-column: span 2; }
+  .grilla-v { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: auto; }
+  .v { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 10px; border-radius: 14px; background: var(--hueco); font-size: 12px; font-weight: 500; line-height: 1.2; }
+  .v i.est { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; flex: none; color: #fff; background: var(--verde); }
+  .v i.est .ic { width: 12px; height: 12px; }
+  .v.mal { color: var(--rojo); background: var(--rojo-suave); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rojo) 40%, transparent); }
+  .v.mal i.est { background: var(--rojo); }
+
+  /* Las correcciones. */
+  .correccion .tarjeta-cab { margin-bottom: 4px; }
+  .correccion .dato { font-size: 12.5px; color: var(--tinta-2); line-height: 1.45; }
+  .correccion .dato b { color: var(--tinta); }
+  .diff { margin-top: 10px; padding: 8px 0; border-radius: 12px; background: #0f172a; font: 11px/1.9 var(--mono); color: #cbd5e1; }
+  .diff div { padding: 0 12px; white-space: nowrap; }
+  .diff .menos { color: #fda4af; background: rgba(244, 63, 94, 0.16); }
+  .diff .mas { color: #86efac; background: rgba(34, 197, 94, 0.16); }
+  .diff .gris { color: #64748b; }
+  .correccion .pie { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 10px; }
+  .correccion .pie small { font-size: 11.5px; color: var(--tinta-2); line-height: 1.35; }
+  .codigo { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--marca-suave); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--marca) 35%, transparent); }
+  .codigo b { font: 600 24px var(--mono); letter-spacing: -0.02em; color: var(--marca-oscura); }
+  .codigo .chip { background: #fff; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo"><span class="logo-plm">PLM</span> PLM Logistics</div>
+    <div class="menu"><span class="activo">Viajes</span><span>Facturas</span><span>Unidades</span><span>Operadores</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#93c5fd;--a2:#0d1b3e">MG</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Carta Porte · Viaje PLM-48213</h1>
+      <p>Monterrey, N.L. → Laredo, TX · Industrias Cumbre · OS-77120 · sale hoy a las 14:30</p>
+    </div>
+    <div class="der">
+      <span class="boton"><i class="ic ic-archivo"></i> Ver XML</span>
+      <span class="boton negro"><i class="ic ic-girar"></i> Validar de nuevo</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="agente">
+      <div class="fila"><span class="agente-pill"><i class="ic ic-chispa"></i> Agente Carta Porte</span></div>
+      <div class="anillo">
+        <svg viewBox="0 0 160 160" id="anillo"></svg>
+        <div class="centro"><b>8/10</b><small>correctas</small></div>
+      </div>
+      <h3>No se puede timbrar</h3>
+      <p class="suave">2 validaciones bloquean el CFDI. Ya tengo las dos correcciones, sacadas de la factura y del ticket de báscula.</p>
+      <span class="boton">Aplicar correcciones <i class="ic ic-flecha"></i></span>
+      <span class="bloqueado"><i class="ic ic-candado"></i> Timbrar CFDI</span>
+    </section>
+
+    <section class="tarjeta validaciones">
+      <div class="tarjeta-cab"><h2>Validaciones</h2><span class="chip chico">Complemento Carta Porte 3.1</span><div class="der"><span class="chip ok chico">8 correctas</span><span class="chip mal chico">2 con error</span></div></div>
+      <div class="grilla-v">
+        <div class="v"><i class="est"><i class="ic ic-check"></i></i>RFC de las partes</div>
+        <div class="v"><i class="est"><i class="ic ic-check"></i></i>Origen y destino</div>
+        <div class="v"><i class="est"><i class="ic ic-check"></i></i>Claves de mercancía</div>
+        <div class="v mal"><i class="est"><i class="ic ic-x"></i></i>Peso bruto total</div>
+        <div class="v mal"><i class="est"><i class="ic ic-x"></i></i>Fracción arancelaria</div>
+        <div class="v"><i class="est"><i class="ic ic-check"></i></i>Placas y remolque</div>
+        <div class="v"><i class="est"><i class="ic ic-check"></i></i>Permiso SICT</div>
+        <div class="v"><i class="est"><i class="ic ic-check"></i></i>RFC del operador</div>
+        <div class="v"><i class="est"><i class="ic ic-check"></i></i>Licencia federal</div>
+        <div class="v"><i class="est"><i class="ic ic-check"></i></i>Pedimento</div>
+      </div>
+    </section>
+
+    <section class="tarjeta correccion">
+      <div class="tarjeta-cab"><h2>Peso bruto total</h2><div class="der"><span class="chip mal chico">No coincide</span></div></div>
+      <p class="dato">Declarado <b>18,450 kg</b>; las 3 mercancías suman <b>18,620 kg</b>.</p>
+      <div class="diff">
+        <div class="gris">  &lt;cartaporte31:Mercancias</div>
+        <div class="menos">- PesoBrutoTotal="18450.000"</div>
+        <div class="mas">+ PesoBrutoTotal="18620.000"</div>
+      </div>
+      <div class="pie"><small>De la factura F-20931 y el ticket de báscula B-55102</small><span class="boton negro chico" style="margin-left:auto">Aplicar</span></div>
+    </section>
+
+    <section class="tarjeta correccion">
+      <div class="tarjeta-cab"><h2>Fracción arancelaria</h2><div class="der"><span class="chip mal chico">Falta</span></div></div>
+      <p class="dato">Mercancía 2 de 3: <b>Válvulas de control</b>, 42 piezas.</p>
+      <div class="codigo"><b>8481.80.99</b><span class="chip marca chico"><i class="ic ic-chispa"></i> Sugerida</span></div>
+      <div class="pie"><small>La misma que en las últimas 14 facturas de este producto</small><span class="boton negro chico" style="margin-left:auto">Usar</span></div>
+    </section>
+  </main>
+</div>
+<script>
+  // El anillo: 10 tramos, uno por validación (en el mismo orden que la grilla).
+  const svg = document.getElementById("anillo");
+  const r = 64, cx = 80, cy = 80, n = 10, hueco = 7;
+  const punto = (a) => [cx + r * Math.cos(((a - 90) * Math.PI) / 180), cy + r * Math.sin(((a - 90) * Math.PI) / 180)];
+  let html = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="14"/>`;
+  for (let i = 0; i < n; i++) {
+    const a0 = (360 / n) * i + hueco / 2, a1 = (360 / n) * (i + 1) - hueco / 2;
+    const [x0, y0] = punto(a0), [x1, y1] = punto(a1);
+    const mal = i === 3 || i === 4;
+    html += `<path d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}" fill="none" stroke="${mal ? "#ff8f9a" : "rgba(255,255,255,.95)"}" stroke-width="14" stroke-linecap="round"/>`;
+  }
+  svg.innerHTML = html;
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<!-- Intelogsa: el agente que arma la prefactura de cada cliente con lo que
+     registró el WMS. A la izquierda, las prefacturas del mes; al centro, la
+     de Agroexportadora Costa Azul con los conceptos recuperados del WMS
+     resaltados; a la derecha, lo que encontró el agente. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #0097b7; --marca-oscura: #006f87; --marca-suave: #e4f5f9;
+    --g0: #04222c; --g1: #006f87; --g2: #18b6d8; --g3: #bdf3ff;
+  }
+  .grilla { grid-template-columns: 262px 1fr 272px; }
+
+  /* Las prefacturas del mes. */
+  .lista { padding: 16px 10px 12px; }
+  .lista .tarjeta-cab { padding: 0 8px; }
+  .items { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; padding: 9px 10px; border-radius: 14px; }
+  .item b { grid-column: span 2; }
+  .item b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .monto { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .item small { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--tinta-2); white-space: nowrap; }
+  .item.activo { background: var(--marca-suave); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--marca) 55%, transparent); }
+  .item.emitida b, .item.emitida .monto { color: var(--tinta-3); }
+  .lista .pie { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding: 12px 10px 2px; border-top: 1px solid var(--linea); font-size: 12px; color: var(--tinta-2); }
+  .lista .pie b { font-size: 22px; font-weight: 500; color: var(--tinta); letter-spacing: -0.035em; }
+
+  /* La prefactura. */
+  .doc { padding: 8px; }
+  .doc .mesa { flex: 1; display: grid; place-items: center; }
+  .papel { width: 348px; padding: 16px 16px 14px; font-size: 9px; }
+  .p-cab { display: flex; justify-content: space-between; align-items: flex-start; }
+  .p-cab img { height: 19px; }
+  .p-cab .num { text-align: right; }
+  .p-cab .num small { display: block; font-size: 7px; font-weight: 600; letter-spacing: 0.1em; color: var(--tinta-3); }
+  .p-cab .num b { font-size: 13px; letter-spacing: -0.01em; }
+  .p-datos { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; margin-top: 12px; padding: 8px 0; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+  .p-datos small { display: block; font-size: 7px; color: var(--tinta-3); }
+  .p-datos b { font-size: 9px; font-weight: 600; }
+  .conceptos { margin-top: 6px; }
+  .concepto { display: grid; grid-template-columns: 1fr 74px 60px; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 6px; }
+  .concepto .c { white-space: nowrap; }
+  .concepto b { display: block; font-size: 9px; font-weight: 600; }
+  .concepto small { display: block; font-size: 7.5px; color: var(--tinta-3); }
+  .concepto .c { text-align: right; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+  .concepto .i { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .concepto.wms { background: var(--marca-suave); box-shadow: inset 2px 0 0 var(--marca); }
+  .concepto.wms small { color: var(--marca-oscura); font-weight: 600; }
+  .p-total { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linea); }
+  .p-total .sub { font-size: 8px; color: var(--tinta-2); line-height: 1.6; }
+  .p-total .tot { text-align: right; }
+  .p-total .tot small { display: block; font-size: 7.5px; color: var(--tinta-3); }
+  .p-total .tot b { font-size: 19px; font-weight: 600; letter-spacing: -0.03em; }
+
+  /* El agente. */
+  .agente { padding: 18px; display: flex; flex-direction: column; }
+  .agente .rotulo { margin-top: 22px; font-size: 13px; }
+  .agente .num-xl { margin-top: 4px; font-size: 46px; }
+  .agente .num-xl small { color: rgba(255, 255, 255, 0.7); margin-left: 2px; }
+  .agente p { margin-top: 8px; font-size: 13px; line-height: 1.45; }
+  .recuperados { display: flex; flex-direction: column; margin-top: auto; border-radius: 16px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+  .recuperados div { display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 35px; padding: 0 13px; font-size: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+  .recuperados div:first-child { border-top: 0; }
+  .recuperados span { color: rgba(255, 255, 255, 0.82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .recuperados b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .agente .leidos { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; }
+  .agente .leidos .ic { width: 13px; height: 13px; }
+  .agente > .boton { margin-top: 10px; width: 100%; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo"><img src="../public/proyectos/logos/intelogsa.svg" alt="" style="height:28px"></div>
+    <div class="menu"><span>Bodega</span><span>Transporte</span><span class="activo">Facturación</span><span>Clientes</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#67e8f9;--a2:#006f87">CM</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Prefactura de noviembre</h1>
+      <p>Agroexportadora Costa Azul · la armó el agente hoy a las 06:12</p>
+    </div>
+    <div class="der">
+      <span class="boton"><i class="ic ic-lapiz"></i> Editar</span>
+      <span class="boton"><i class="ic ic-bajar"></i> PDF</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="tarjeta lista">
+      <div class="tarjeta-cab"><h2>Por facturar</h2><span class="chip chico">6</span><div class="der"><span class="redondo chico"><i class="ic ic-filtro"></i></span></div></div>
+      <div class="items">
+        <div class="item activo"><b>Agroexportadora Costa Azul</b><small><span class="punto" style="color:var(--marca)"></span> Borrador del agente</small><span class="monto">$29,312.44</span></div>
+        <div class="item"><b>Farmacéutica Andes Pacífico</b><small><span class="punto" style="color:var(--verde-vivo)"></span> Lista para aprobar</small><span class="monto">$22,118.60</span></div>
+        <div class="item"><b>Camaronera Puerto Hondo</b><small><span class="punto" style="color:var(--verde-vivo)"></span> Lista para aprobar</small><span class="monto">$18,940.10</span></div>
+        <div class="item"><b>Cacao Fino del Guayas</b><small><span class="punto" style="color:var(--ambar)"></span> Falta tarifa de reempaque</small><span class="monto">$9,875.30</span></div>
+        <div class="item emitida"><b>Distribuidora Malecón</b><small><i class="ic ic-check" style="width:11px;height:11px"></i> Emitida el 8 dic</small><span class="monto">$12,406.75</span></div>
+      </div>
+      <div class="pie"><span>6 clientes · con IVA</span><b class="num">US$ 98,893.19</b></div>
+    </section>
+
+    <section class="tarjeta doc">
+      <div class="mesa">
+        <div class="papel">
+          <div class="p-cab">
+            <img src="../public/proyectos/logos/intelogsa.svg" alt="">
+            <div class="num"><small>PREFACTURA</small><b>PF-2611-031</b></div>
+          </div>
+          <div class="p-datos">
+            <div><small>Cliente</small><b>Agroexportadora Costa Azul S.A.</b></div>
+            <div><small>Período</small><b>1 – 30 nov 2026</b></div>
+          </div>
+          <div class="conceptos">
+            <div class="concepto"><div><b>Almacenaje por posición-pallet</b><small>Contrato CT-2024-017</small></div><span class="c">39,458 pos-día</span><span class="i">$16,572.36</span></div>
+            <div class="concepto"><div><b>Recepción de contenedor 40'</b><small>Descarga y conteo</small></div><span class="c">18 cont.</span><span class="i">$2,610.00</span></div>
+            <div class="concepto"><div><b>Picking</b><small>Por línea de pedido</small></div><span class="c">9,214 líneas</span><span class="i">$1,658.52</span></div>
+            <div class="concepto wms"><div><b>Almacenaje sobre 1,400 posiciones</b><small>Recuperado del WMS</small></div><span class="c">292 pos-día</span><span class="i">$189.80</span></div>
+            <div class="concepto wms"><div><b>Paletizado y film</b><small>Recuperado del WMS</small></div><span class="c">1,086 pallets</span><span class="i">$2,606.40</span></div>
+            <div class="concepto wms"><div><b>Etiquetado de cajas</b><small>Recuperado del WMS</small></div><span class="c">22,480 etiq.</span><span class="i">$1,124.00</span></div>
+            <div class="concepto wms"><div><b>Montacargas fuera de turno</b><small>Recuperado del WMS</small></div><span class="c">26 h</span><span class="i">$728.00</span></div>
+          </div>
+          <div class="p-total">
+            <div class="sub">Subtotal $25,489.08<br>IVA 15 % $3,823.36</div>
+            <div class="tot"><small>Total</small><b>US$ 29,312.44</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="agente">
+      <div class="fila"><span class="agente-pill"><i class="ic ic-chispa"></i> Agente de facturación</span></div>
+      <div class="rotulo suave">Recuperado del WMS</div>
+      <div class="num-xl">$4,648<small>.20</small></div>
+      <p class="suave">en 4 servicios que se hicieron y no estaban en el contrato.</p>
+      <div class="recuperados">
+        <div><span>Paletizado y film</span><b>$2,606.40</b></div>
+        <div><span>Etiquetado de cajas</span><b>$1,124.00</b></div>
+        <div><span>Montacargas</span><b>$728.00</b></div>
+        <div><span>Almacenaje extra</span><b>$189.80</b></div>
+      </div>
+      <div class="leidos suave"><i class="ic ic-grilla"></i> 12,486 movimientos leídos</div>
+      <span class="boton">Aprobar y emitir <i class="ic ic-flecha"></i></span>
+    </section>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!doctype html>
+<!-- NTS Logistics: el agente que tramita los permisos de cada carga
+     sobredimensionada, estado por estado. El mapa de la costa del Golfo con
+     la ruta y el estado de cada permiso; abajo, la carga y los permisos; a
+     la derecha, lo que encontró el agente. (En inglés: es de Estados
+     Unidos.) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #e8590c; --marca-oscura: #b8430a; --marca-suave: #fff0e6;
+    --g0: #1c120c; --g1: #7c2d12; --g2: #f97316; --g3: #ffd9a8;
+  }
+  .grilla { grid-template-columns: 1fr 1fr 300px; grid-template-rows: 232px 1fr; }
+  .logo-nts { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; font-size: 10px; font-weight: 800; letter-spacing: 0.02em; color: #fff; background: #17171b; box-shadow: inset 0 0 0 2px #e8590c; }
+
+  /* El mapa. */
+  .mapa { grid-column: span 2; }
+  .mapa .lienzo { position: relative; flex: 1; min-height: 0; margin-top: 6px; }
+  .mapa svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .mapa .tarjeta-cab small { font-size: 12.5px; color: var(--tinta-2); }
+  .marca-estado { position: absolute; z-index: 1; transform: translate(-50%, 0); }
+
+  /* El agente. */
+  .agente { padding: 18px; display: flex; flex-direction: column; }
+  .agente .rotulo { margin-top: auto; font-size: 13px; }
+  .agente .num-xl { margin-top: 4px; font-size: 54px; }
+  .agente p { margin-top: 8px; font-size: 12.5px; line-height: 1.45; }
+  .agente .boton { margin-top: 14px; align-self: flex-start; }
+
+  /* La carga. */
+  .carga svg { display: block; width: 100%; height: 92px; margin-top: 6px; }
+  .medidas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: auto; }
+  .medida { padding: 7px 8px; border-radius: 12px; background: var(--hueco); min-width: 0; }
+  .medida b { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+  .medida small { display: block; font-size: 10px; color: var(--rojo); white-space: nowrap; }
+
+  /* Los permisos. */
+  .permisos { grid-column: span 2; }
+  .tabla { display: flex; flex-direction: column; margin-top: 6px; }
+  .permiso { display: grid; grid-template-columns: 26px 1fr 112px 56px 104px 118px; align-items: center; gap: 10px; height: 28px; padding: 0 8px; border-radius: 10px; font-size: 12px; }
+  .permiso .est { display: grid; place-items: center; width: 26px; height: 20px; border-radius: 6px; font-size: 10px; font-weight: 700; color: var(--tinta-2); background: var(--hueco); }
+  .permiso b { font-weight: 600; }
+  .permiso .mono { color: var(--tinta-2); }
+  .permiso .fee { text-align: right; font-variant-numeric: tabular-nums; }
+  .permiso .chip { justify-self: end; }
+  .permiso.foco { background: var(--rojo-suave); }
+  .permiso.foco .est { color: #fff; background: var(--rojo); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo"><span class="logo-nts">NTS</span> NTS Logistics</div>
+    <div class="menu"><span>Loads</span><span class="activo">Permits</span><span>Routes</span><span>Carriers</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#fdba74;--a2:#9a3412">RM</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Tampa, FL → Houston, TX</h1>
+      <p>Hydraulic excavator on lowboy RGN · 9 axles · departs Mon, Dec 14 · 964 mi via I-75 and I-10</p>
+    </div>
+    <div class="der">
+      <span class="chip">L-26-3391</span>
+      <span class="boton negro"><i class="ic ic-bajar"></i> Export PDF</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="tarjeta mapa" id="mapa-tarjeta">
+      <div class="tarjeta-cab"><h2>Route permits</h2><small>5 states · 964 mi</small><div class="der"><span class="chip chico"><span class="punto" style="color:var(--marca)"></span> I-75 · I-10</span></div></div>
+      <div class="lienzo" id="lienzo"><svg id="mapa"></svg></div>
+    </section>
+
+    <section class="agente">
+      <div class="fila"><span class="agente-pill"><i class="ic ic-chispa"></i> Permit agent</span><span class="suave" style="margin-left:auto;font-size:12px">4 min ago</span></div>
+      <div class="rotulo suave">Louisiana permit expires</div>
+      <div class="num-xl">Dec 12</div>
+      <p class="suave">3 days before the load enters. Extension drafted on the same route ($10).</p>
+      <span class="boton">Review extension <i class="ic ic-flecha"></i></span>
+    </section>
+
+    <section class="tarjeta carga">
+      <div class="tarjeta-cab"><h2>Load</h2><span class="chip mal chico">Superload</span></div>
+      <svg viewBox="0 0 280 92" fill="none">
+        <path d="M4 86 H276" stroke="#e6e8ec" stroke-width="2"/>
+        <!-- Cotas. -->
+        <path d="M8 10 V80" stroke="#9a9dab" stroke-width="1" stroke-dasharray="2 2"/>
+        <path d="M5 10 h6 M5 80 h6" stroke="#9a9dab"/>
+        <!-- Camión. -->
+        <path d="M224 44 h22 l12 14 h10 v20 h-44 z" fill="#17171b"/>
+        <path d="M230 48 h14 l8 10 h-22 z" fill="#9fc4ff"/>
+        <path d="M30 64 h162 l14 -10 h18 v24 H30 z" fill="#2b2f3a"/>
+        <!-- Excavadora. -->
+        <rect x="70" y="56" width="92" height="9" rx="4.5" fill="#17171b"/>
+        <rect x="80" y="36" width="64" height="20" rx="4" fill="#f5b301"/>
+        <rect x="124" y="20" width="22" height="18" rx="3" fill="#f5b301"/>
+        <rect x="128" y="24" width="14" height="10" rx="2" fill="#2b2f3a"/>
+        <path d="M86 40 L56 12 L28 34" stroke="#f5b301" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M24 30 q-6 10 4 16 l8 -6 z" fill="#e0a100"/>
+        <!-- Ruedas. -->
+        <g fill="#17171b" stroke="#fff" stroke-width="2"><circle cx="40" cy="80" r="7"/><circle cx="56" cy="80" r="7"/><circle cx="72" cy="80" r="7"/><circle cx="174" cy="80" r="7"/><circle cx="190" cy="80" r="7"/><circle cx="236" cy="80" r="7"/><circle cx="256" cy="80" r="7"/></g>
+      </svg>
+      <div class="medidas">
+        <div class="medida"><b>12' 4"</b><small>legal 8' 6"</small></div>
+        <div class="medida"><b>14' 6"</b><small>legal 13' 6"</small></div>
+        <div class="medida"><b>78' 0"</b><small>legal 53' 0"</small></div>
+        <div class="medida"><b>112.4k lb</b><small>legal 80k</small></div>
+      </div>
+    </section>
+
+    <section class="tarjeta permisos">
+      <div class="tarjeta-cab"><h2>Permits</h2><span class="chip chico">Total fees $143.61</span><div class="der"><span class="redondo chico"><i class="ic ic-mas"></i></span></div></div>
+      <div class="tabla">
+        <div class="permiso"><span class="est">FL</span><b>Florida</b><span class="mono">FL-26-118472</span><span class="fee">$20.00</span><span class="gris">Dec 11 – 17</span><span class="chip ok chico"><i class="ic ic-check"></i> Approved</span></div>
+        <div class="permiso"><span class="est">AL</span><b>Alabama</b><span class="mono">AL-1261-0934</span><span class="fee">$20.00</span><span class="gris">Dec 12 – 18</span><span class="chip ok chico"><i class="ic ic-check"></i> Approved</span></div>
+        <div class="permiso"><span class="est">MS</span><b>Mississippi</b><span class="gris">Sent Dec 8</span><span class="fee">$10.00</span><span class="gris">—</span><span class="chip ojo chico"><i class="ic ic-reloj"></i> In review</span></div>
+        <div class="permiso foco"><span class="est">LA</span><b>Louisiana</b><span class="mono">LA-26-559102</span><span class="fee">$32.00</span><span class="baja" style="font-weight:600">Dec 5 – 12</span><span class="chip mal chico"><i class="ic ic-alerta"></i> Action needed</span></div>
+        <div class="permiso"><span class="est">TX</span><b>Texas</b><span class="gris">Draft</span><span class="fee">$61.61</span><span class="gris">—</span><span class="chip chico"><i class="ic ic-archivo"></i> Draft ready</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  // Mapa de puntos de la costa del Golfo, de Texas a Florida.
+  const svg = document.getElementById("mapa");
+  const tarjeta = document.getElementById("lienzo");
+  const W = svg.clientWidth, H = svg.clientHeight;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const lon0 = -97.9, lon1 = -79.9, lat0 = 31.65, lat1 = 27.45, k = 0.875;
+  const s = Math.min(W / ((lon1 - lon0) * k), H / (lat0 - lat1));
+  const ox = (W - (lon1 - lon0) * k * s) / 2, oy = (H - (lat0 - lat1) * s) / 2;
+  const p = ([lon, lat]) => [ox + (lon - lon0) * k * s, oy + (lat0 - lat) * s];
+  const costa = [[-99, 33.5], [-79, 33.5], [-80.9, 32.1], [-81.2, 31.5], [-81.4, 30.4], [-81.2, 29.6], [-80.6, 28.4], [-80.1, 26.8], [-80.1, 26], [-80.4, 25.2], [-81.1, 25.1], [-81.7, 25.9], [-82, 26.6], [-82.6, 27.4], [-82.8, 28.2], [-82.7, 28.9], [-83.3, 29.3], [-84, 30], [-84.6, 29.8], [-85.2, 29.7], [-85.6, 30.1], [-86.5, 30.4], [-87.5, 30.3], [-88, 30.7], [-88.5, 30.4], [-89.4, 30.3], [-89.6, 30], [-89.2, 29.3], [-89.9, 29.1], [-90.9, 29.1], [-91.8, 29.5], [-92.8, 29.7], [-93.8, 29.7], [-94.8, 29.3], [-95.6, 28.7], [-96.6, 28.1], [-97.2, 27.6], [-97.4, 26.6], [-97.3, 25.9], [-99, 25.9]].map(p);
+  const dentro = (x, y) => {
+    let c = false;
+    for (let i = 0, j = costa.length - 1; i < costa.length; j = i++) {
+      const [xi, yi] = costa[i], [xj, yj] = costa[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const NS = "http://www.w3.org/2000/svg";
+  const ns = (t, a, texto) => { const e = document.createElementNS(NS, t); for (const q in a) e.setAttribute(q, a[q]); if (texto) e.textContent = texto; svg.append(e); return e; };
+  let puntos = "";
+  for (let y = 3; y < H; y += 6.5) for (let x = 3; x < W; x += 6.5) if (dentro(x, y)) puntos += `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
+  ns("path", { d: puntos, stroke: "#c9ced8", "stroke-width": 3.4, "stroke-linecap": "round" });
+  const estados = [["TEXAS", -96.6, 31.05], ["LOUISIANA", -92.3, 31.05], ["MISS.", -89.65, 31.2], ["ALA.", -86.9, 31.25], ["GEORGIA", -83.4, 31.25], ["FLORIDA", -81.35, 28.6]];
+  for (const [n, lon, lat] of estados) {
+    const [x, y] = p([lon, lat]);
+    ns("text", { x, y, "text-anchor": "middle", "font-family": "Inter", "font-size": 9.5, "font-weight": 600, "letter-spacing": "0.14em", fill: "#a6abb8", stroke: "#fff", "stroke-width": 4, "paint-order": "stroke" }, n);
+  }
+  const ruta = [[-82.46, 27.95], [-82.35, 28.6], [-82.45, 29.2], [-82.65, 30.18], [-83.6, 30.45], [-84.28, 30.44], [-85.4, 30.7], [-86.6, 30.75], [-87.2, 30.48], [-88.04, 30.69], [-88.7, 30.43], [-89.1, 30.4], [-89.78, 30.27], [-90.4, 30.25], [-91.15, 30.45], [-92.02, 30.22], [-93.2, 30.23], [-94.1, 30.08], [-95.37, 29.76]].map(p);
+  const d = ruta.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  ns("path", { d, fill: "none", stroke: "#fff", "stroke-width": 8, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  ns("path", { d, fill: "none", stroke: "#e8590c", "stroke-width": 3.5, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  // Origen y destino.
+  const [tx, ty] = p([-82.46, 27.95]), [hx, hy] = p([-95.37, 29.76]);
+  ns("circle", { cx: tx, cy: ty, r: 7, fill: "#17171b", stroke: "#fff", "stroke-width": 3 });
+  ns("circle", { cx: hx, cy: hy, r: 9, fill: "#17171b", stroke: "#fff", "stroke-width": 3 });
+  ns("circle", { cx: hx, cy: hy, r: 3, fill: "#fff" });
+  ns("text", { x: tx + 12, y: ty + 4, "font-family": "Inter", "font-size": 11.5, "font-weight": 600, fill: "#0c0d12" }, "Tampa");
+  ns("text", { x: hx - 14, y: hy + 4, "text-anchor": "end", "font-family": "Inter", "font-size": 11.5, "font-weight": 600, fill: "#0c0d12" }, "Houston");
+  // Cada estado sobre la ruta, con el estado de su permiso.
+  const colores = { ok: "#0f9f4f", ojo: "#f2a20c", mal: "#e5484d", nada: "#9a9dab" };
+  [["FL", -84.28, 30.44, "ok", 22], ["AL", -88.04, 30.69, "ok", 22], ["MS", -89.1, 30.4, "ojo", 50], ["LA", -92.02, 30.22, "mal", 22], ["TX", -94.1, 30.08, "nada", 22]].forEach(([e, lon, lat, est, baja], i) => {
+    const [x, y] = p([lon, lat]);
+    const cx = x + (e === "AL" ? 12 : e === "MS" ? -8 : 0);
+    ns("path", { d: `M${x} ${y + 6} L${cx} ${y + baja}`, stroke: "#b8bcc6", "stroke-width": 1, "stroke-dasharray": "2 2" });
+    if (est === "mal") ns("circle", { cx: x, cy: y, r: 13, fill: colores.mal, "fill-opacity": 0.18 });
+    ns("circle", { cx: x, cy: y, r: 6.5, fill: est === "nada" ? "#fff" : colores[est], stroke: est === "nada" ? colores.nada : "#fff", "stroke-width": est === "nada" ? 2 : 2.5, "stroke-dasharray": est === "nada" ? "2 2" : "" });
+    const c = document.createElement("span");
+    const icono = { ok: "ic-check", ojo: "ic-reloj", mal: "ic-alerta", nada: "ic-archivo" }[est];
+    c.className = `chip ${est === "nada" ? "blanco" : est} chico marca-estado`;
+    c.innerHTML = `<i class="ic ${icono}"></i> ${e}`;
+    c.style.left = `${cx}px`;
+    c.style.top = `${y + baja}px`;
+    tarjeta.append(c);
+  });
+</script>
+</body>
+</html>

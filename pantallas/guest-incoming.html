@@ -1,0 +1,169 @@
+<!doctype html>
+<!-- Guest Incoming: el agente que lee la solicitud de una agencia y arma la
+     propuesta del viaje. El itinerario día por día, como postales; abajo, lo
+     que pidió la agencia; a la derecha, el precio que calculó el agente. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #1b2835; --marca-oscura: #1b2835; --marca-suave: #eef1f5;
+    --g0: #0f1d2b; --g1: #1d4e89; --g2: #f28c52; --g3: #ffd6a5;
+  }
+  .grilla { grid-template-columns: repeat(5, 1fr) 300px; grid-template-rows: 1fr 132px; }
+
+  /* Las postales del itinerario. */
+  .postal { position: relative; overflow: hidden; border-radius: var(--radio); box-shadow: var(--sombra); color: #fff; }
+  .postal svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .postal::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(8, 14, 24, 0.66)); }
+  .postal .dia { position: absolute; z-index: 1; top: 10px; left: 10px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 42px; height: 46px; border-radius: 13px; background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); backdrop-filter: blur(6px); }
+  .postal .dia b { font-size: 18px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
+  .postal .dia small { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.9; }
+  .postal .pie { position: absolute; z-index: 1; left: 12px; right: 10px; bottom: 12px; }
+  .postal .pie b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+  .postal .pie small { display: block; margin-top: 4px; font-size: 11px; line-height: 1.3; color: rgba(255, 255, 255, 0.82); }
+
+  /* Lo que pidió la agencia. */
+  .pedido { grid-column: span 5; justify-content: center; gap: 10px; }
+  .pedido .quien b { font-size: 14px; font-weight: 600; }
+  .pedido .quien small { display: block; font-size: 12px; color: var(--tinta-2); }
+  .cita { font-size: 14px; color: var(--tinta); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cita::before { content: "“"; color: var(--tinta-3); }
+  .cita::after { content: "”"; color: var(--tinta-3); }
+
+  /* El precio. */
+  .agente { grid-row: span 2; grid-column: 6; padding: 18px; display: flex; flex-direction: column; }
+  .agente .num-xl { margin-top: 30px; font-size: 68px; }
+  .agente .bajo { margin-top: 6px; font-size: 13.5px; }
+  .agente .agente-pill.ok { margin-top: 12px; align-self: flex-start; background: rgba(255, 255, 255, 0.92); color: #136c3a; box-shadow: none; }
+  .desglose { display: flex; flex-direction: column; margin-top: auto; border-radius: 16px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+  .desglose div { display: flex; justify-content: space-between; align-items: center; height: 36px; padding: 0 14px; font-size: 12.5px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+  .desglose div:first-child { border-top: 0; }
+  .desglose span { color: rgba(255, 255, 255, 0.75); }
+  .desglose b { font-weight: 600; }
+  .agente > .boton { margin-top: 12px; width: 100%; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo"><img src="../public/proyectos/logos/guest-incoming.svg" alt="" style="height:30px"></div>
+    <div class="menu"><span class="activo">Solicitudes</span><span>Propuestas</span><span>Proveedores</span><span>Grupos</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#fdba74;--a2:#1d4e89">LP</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Barcelona y Costa Brava</h1>
+      <p>Grupo de 38 adultos y 2 guías · 12 al 16 de mayo · propuesta PR-26-0871</p>
+    </div>
+    <div class="der">
+      <span class="boton"><i class="ic ic-lapiz"></i> Revisar</span>
+      <span class="boton negro"><i class="ic ic-archivo"></i> PDF · 8 páginas</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <article class="postal">
+      <svg viewBox="0 0 120 290" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="c1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b5fd6"/><stop offset=".55" stop-color="#c77dba"/><stop offset="1" stop-color="#ffb489"/></linearGradient></defs>
+        <rect width="120" height="290" fill="url(#c1)"/>
+        <circle cx="78" cy="138" r="26" fill="#ffe3bd"/>
+        <path d="M0 190 Q 34 160 70 182 T 120 170 V290 H0 Z" fill="#6a4c9c"/>
+        <g fill="#3b2d6e"><rect x="8" y="196" width="12" height="40"/><rect x="22" y="184" width="9" height="52"/><rect x="33" y="204" width="14" height="32"/><rect x="50" y="176" width="6" height="60"/><path d="M53 160 l3 16 h-6 z"/><rect x="60" y="198" width="16" height="38"/><rect x="80" y="190" width="10" height="46"/><rect x="93" y="206" width="20" height="30"/></g>
+        <rect y="234" width="120" height="56" fill="#2a2057"/>
+      </svg>
+      <span class="dia"><b>12</b><small>may</small></span>
+      <div class="pie"><b>Llegada y Montjuïc</b><small>Traslado y panorámica</small></div>
+    </article>
+
+    <article class="postal">
+      <svg viewBox="0 0 120 290" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="c2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf8f"/><stop offset="1" stop-color="#f2774b"/></linearGradient></defs>
+        <rect width="120" height="290" fill="url(#c2)"/>
+        <circle cx="30" cy="92" r="16" fill="#fff1d6" opacity=".9"/>
+        <g fill="#8a3b28">
+          <path d="M34 250 V120 q6 -34 12 0 V250 Z"/><path d="M50 250 V96 q7 -40 14 0 V250 Z"/><path d="M68 250 V104 q7 -38 14 0 V250 Z"/><path d="M86 250 V128 q6 -32 12 0 V250 Z"/>
+          <rect x="28" y="176" width="76" height="80" rx="4"/>
+        </g>
+        <g fill="#ffd7a8" opacity=".55"><circle cx="57" cy="130" r="2.4"/><circle cx="75" cy="138" r="2.4"/><circle cx="57" cy="150" r="2.4"/><circle cx="75" cy="158" r="2.4"/><rect x="58" y="196" width="16" height="26" rx="8"/></g>
+        <rect y="248" width="120" height="42" fill="#5c241a"/>
+      </svg>
+      <span class="dia"><b>13</b><small>may</small></span>
+      <div class="pie"><b>Sagrada Família</b><small>Gaudí y tapas en el Born</small></div>
+    </article>
+
+    <article class="postal">
+      <svg viewBox="0 0 120 290" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="c3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc8ff"/><stop offset="1" stop-color="#dff4ff"/></linearGradient></defs>
+        <rect width="120" height="290" fill="url(#c3)"/>
+        <circle cx="86" cy="78" r="18" fill="#fff6cf"/>
+        <path d="M0 150 q22 -18 46 -6 t40 -2 t34 4 V170 H0 Z" fill="#c9a66b"/>
+        <rect x="58" y="128" width="8" height="20" fill="#a9824a"/><path d="M56 128 h12 l-6 -8 z" fill="#a9824a"/>
+        <rect y="160" width="120" height="130" fill="#2f8fe0"/>
+        <path d="M0 178 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V290 H0 Z" fill="#2077cc"/>
+        <path d="M0 212 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V290 H0 Z" fill="#1762b3"/>
+        <path d="M0 248 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V290 H0 Z" fill="#114f96"/>
+        <path d="M34 196 h40 l-7 10 h-28 z" fill="#fff"/><path d="M52 194 V166 l16 26 z" fill="#fff"/><path d="M50 194 V172 l-12 20 z" fill="#ffd9b0"/>
+      </svg>
+      <span class="dia"><b>14</b><small>may</small></span>
+      <div class="pie"><b>Tossa de Mar</b><small>En barco, almuerzo marinero</small></div>
+    </article>
+
+    <article class="postal">
+      <svg viewBox="0 0 120 290" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="c4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b48cf0"/><stop offset="1" stop-color="#f7c6dd"/></linearGradient></defs>
+        <rect width="120" height="290" fill="url(#c4)"/>
+        <g fill="#7a5bb8"><rect x="-4" y="128" width="22" height="120" rx="11"/><rect x="14" y="110" width="20" height="140" rx="10"/><rect x="30" y="122" width="18" height="130" rx="9"/><rect x="46" y="96" width="22" height="150" rx="11"/><rect x="66" y="114" width="18" height="136" rx="9"/><rect x="82" y="102" width="22" height="148" rx="11"/><rect x="102" y="124" width="22" height="126" rx="11"/></g>
+        <g fill="#5c3f96"><rect x="6" y="150" width="20" height="110" rx="10"/><rect x="38" y="140" width="18" height="120" rx="9"/><rect x="60" y="146" width="20" height="114" rx="10"/><rect x="92" y="138" width="18" height="122" rx="9"/></g>
+        <rect y="206" width="120" height="84" fill="#4f7d3f"/>
+        <g stroke="#3d6630" stroke-width="3"><path d="M-10 222 L130 206"/><path d="M-10 240 L130 224"/><path d="M-10 258 L130 242"/><path d="M-10 276 L130 260"/></g>
+      </svg>
+      <span class="dia"><b>15</b><small>may</small></span>
+      <div class="pie"><b>Montserrat</b><small>Cata de cava en el Penedès</small></div>
+    </article>
+
+    <article class="postal">
+      <svg viewBox="0 0 120 290" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="c5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8de6"/><stop offset="1" stop-color="#b9e0ff"/></linearGradient></defs>
+        <rect width="120" height="290" fill="url(#c5)"/>
+        <g fill="#fff"><circle cx="20" cy="200" r="16"/><circle cx="40" cy="192" r="20"/><circle cx="62" cy="202" r="14"/><rect x="4" y="200" width="70" height="16" rx="8"/></g>
+        <g fill="#fff" opacity=".75"><circle cx="86" cy="236" r="12"/><circle cx="102" cy="230" r="15"/><rect x="74" y="236" width="50" height="12" rx="6"/></g>
+        <g transform="translate(64 112) rotate(-28)" fill="#fff"><rect x="-26" y="-4" width="52" height="8" rx="4"/><path d="M-4 -3 L-14 -24 h7 L10 -3 Z"/><path d="M-4 3 L-14 24 h7 L10 3 Z"/><path d="M-24 -3 l-6 -10 h5 l8 10 z"/></g>
+        <path d="M30 142 q-14 10 -26 30" stroke="#fff" stroke-width="2" stroke-dasharray="3 4" fill="none" opacity=".8"/>
+      </svg>
+      <span class="dia"><b>16</b><small>may</small></span>
+      <div class="pie"><b>Mañana libre</b><small>Traslado y vuelo a las 15:20</small></div>
+    </article>
+
+    <section class="agente">
+      <div class="fila"><span class="agente-pill"><i class="ic ic-chispa"></i> Agente de propuestas</span><span class="suave" style="margin-left:auto;font-size:12px">3 min</span></div>
+      <div class="num-xl">699 €</div>
+      <div class="bajo suave">por persona, en habitación doble</div>
+      <span class="agente-pill ok"><i class="ic ic-check"></i> Dentro del presupuesto</span>
+      <div class="desglose">
+        <div><span>Total del grupo</span><b>26.562 €</b></div>
+        <div><span>Hoteles</span><b>4★ · media pensión</b></div>
+        <div><span>Guías</span><b>2 gratuidades</b></div>
+        <div><span>Margen</span><b>18 %</b></div>
+      </div>
+      <span class="boton">Enviar a la agencia <i class="ic ic-enviar"></i></span>
+    </section>
+
+    <section class="tarjeta pedido">
+      <div class="fila">
+        <span class="avatar" style="--a1:#fcd34d;--a2:#ea580c">CF</span>
+        <div class="quien"><b>Carolina Fuentes</b> <span class="gris">· Viajes Cóndor, Santiago de Chile</span><small>Pidió la propuesta hoy a las 09:41</small></div>
+        <span class="chip" style="margin-left:auto"><i class="ic ic-mail"></i> 1 de 7 solicitudes</span>
+      </div>
+      <p class="cita">Un programa de 5 días para 38 adultos y 2 guías: gastronomía, Gaudí y vino.</p>
+    </section>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- Surus: el agente que traza cada lote retirado hasta su destino y arma el
+     certificado de impacto ambiental del cliente. Arriba, lo que se evitó;
+     abajo, adónde fue cada kilo y el certificado listo para enviar. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #00667f; --marca-oscura: #004a5c; --marca-suave: #e2f1f4;
+    --g0: #01313d; --g1: #00667f; --g2: #2cc3a5; --g3: #d9f99d;
+  }
+  .grilla { grid-template-columns: 1fr 300px; grid-template-rows: 168px 1fr; }
+
+  /* El agente, a lo ancho. */
+  .agente { grid-column: span 2; display: flex; align-items: stretch; gap: 22px; padding: 18px 18px 18px 22px; }
+  .agente .izq { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .agente .num-xl { margin-top: auto; font-size: 58px; }
+  .agente .num-xl small { color: rgba(255, 255, 255, 0.75); font-size: 0.36em; margin-left: 8px; }
+  .agente p { margin-top: 8px; font-size: 13px; }
+  .datos { display: grid; grid-template-columns: repeat(3, 150px); gap: 8px; }
+  .dato { display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+  .dato .ic { width: 18px; height: 18px; margin-bottom: auto; color: rgba(255, 255, 255, 0.85); }
+  .dato b { font-size: 26px; font-weight: 500; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .dato span { margin-top: 6px; font-size: 12px; color: rgba(255, 255, 255, 0.78); }
+
+  /* Adónde fue el material. */
+  .flujo svg { display: block; width: 100%; flex: 1; min-height: 0; margin-top: 10px; }
+
+  /* El certificado. */
+  .cert .mesa { flex: 1; margin-top: 10px; display: grid; place-items: center; }
+  .papel { width: 196px; padding: 12px 13px 10px; transform: rotate(-2.5deg); }
+  .papel img { height: 18px; display: block; }
+  .papel .t { margin-top: 9px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .papel .n { font: 8px var(--mono); color: var(--tinta-3); margin-top: 2px; }
+  .papel .barra { display: flex; gap: 2px; height: 7px; margin-top: 9px; }
+  .papel .barra i { border-radius: 2px; }
+  .papel .renglon { height: 4px; border-radius: 2px; background: #eceef1; margin-top: 6px; }
+  .sello { position: absolute; right: 10px; bottom: 9px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; text-align: center; font-size: 6px; font-weight: 700; line-height: 1.1; color: var(--marca); box-shadow: inset 0 0 0 1.5px var(--marca), inset 0 0 0 3.5px #fff, inset 0 0 0 4.5px color-mix(in srgb, var(--marca) 50%, transparent); }
+  .cert .boton { margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo"><img src="../public/proyectos/logos/surus.svg" alt="" style="height:34px"></div>
+    <div class="menu"><span>Clientes</span><span>Recogidas</span><span class="activo">Certificados</span><span>Gestores</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#99f6e4;--a2:#00667f">CM</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Hospital Universitario Sierra Norte</h1>
+      <p>Traslado de instalaciones · 37 recogidas entre septiembre y noviembre</p>
+    </div>
+    <div class="der">
+      <span class="chip marca">CIA-2026-1187</span>
+      <span class="boton"><i class="ic ic-bajar"></i> PDF</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="agente">
+      <div class="izq">
+        <div class="fila"><span class="agente-pill"><i class="ic ic-chispa"></i> Agente de certificados</span></div>
+        <div class="num-xl">61,4 t<small>CO₂e evitadas</small></div>
+        <p class="suave">Calculado lote por lote con los factores MITECO 2026.</p>
+      </div>
+      <div class="datos">
+        <div class="dato"><i class="ic ic-balanza"></i><b>42.860</b><span>kg tratados</span></div>
+        <div class="dato"><i class="ic ic-hoja"></i><b>100 %</b><span>fuera del vertedero</span></div>
+        <div class="dato"><i class="ic ic-camion"></i><b>37</b><span>recogidas trazadas</span></div>
+      </div>
+    </section>
+
+    <section class="tarjeta flujo">
+      <div class="tarjeta-cab"><h2>Adónde fue cada kilo</h2><span class="chip chico">12 gestores autorizados</span><div class="der"><span class="redondo chico"><i class="ic ic-mas"></i></span></div></div>
+      <svg id="flujo"></svg>
+    </section>
+
+    <section class="tarjeta cert">
+      <div class="tarjeta-cab"><h2>Certificado</h2><div class="der"><span class="chip ok chico"><i class="ic ic-check"></i> Listo</span></div></div>
+      <div class="mesa">
+        <div class="papel">
+          <img src="../public/proyectos/logos/surus.svg" alt="">
+          <div class="t">Certificado de impacto ambiental</div>
+          <div class="n">CIA-2026-1187 · Sierra Norte</div>
+          <div class="barra"><i style="flex:15420;background:#19a38f"></i><i style="flex:25110;background:#00667f"></i><i style="flex:2330;background:#f0b44c"></i></div>
+          <div class="renglon" style="width:92%"></div>
+          <div class="renglon" style="width:74%"></div>
+          <div class="renglon" style="width:83%"></div>
+          <div class="renglon" style="width:48%"></div>
+          <div class="sello">MITECO<br>2026</div>
+        </div>
+      </div>
+      <span class="boton negro">Enviar al cliente <i class="ic ic-enviar"></i></span>
+    </section>
+  </main>
+</div>
+<script>
+  // Diagrama de flujo: los 42.860 kg retirados, repartidos por destino.
+  const svg = document.getElementById("flujo");
+  const W = svg.clientWidth, H = svg.clientHeight;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const ns = (t, a, texto) => {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", t);
+    for (const k in a) e.setAttribute(k, a[k]);
+    if (texto) e.textContent = texto;
+    svg.append(e);
+    return e;
+  };
+  const total = 42860;
+  const destinos = [
+    { nombre: "Reutilización", kg: "15.420", v: 15420, color: "#19a38f" },
+    { nombre: "Reciclaje", kg: "25.110", v: 25110, color: "#00667f" },
+    { nombre: "Valorización", kg: "2.330", v: 2330, color: "#f0b44c" },
+  ];
+  const nodo = 14, hueco = 14, xi = 108, xd = W - 178;
+  const defs = ns("defs", {});
+  // Origen: una barra a la izquierda con su etiqueta.
+  ns("text", { x: 0, y: H / 2 - 6, "font-family": "Inter", "font-size": 22, "font-weight": 500, "letter-spacing": "-0.03em", fill: "#0c0d12" }, "42.860");
+  ns("text", { x: 0, y: H / 2 + 13, "font-family": "Inter", "font-size": 12, fill: "#5d6070" }, "kg retirados");
+  let yi = 0, yd = 0;
+  const alto = H - hueco * (destinos.length - 1);
+  destinos.forEach((d, i) => {
+    const hi = (d.v / total) * H, hd = (d.v / total) * alto;
+    defs.innerHTML += `<linearGradient id="c${i}" x1="0" x2="1"><stop offset="0" stop-color="#0b3f4c" stop-opacity=".16"/><stop offset="1" stop-color="${d.color}" stop-opacity=".78"/></linearGradient>`;
+    const m = (xi + nodo + xd) / 2;
+    ns("path", { d: `M${xi + nodo} ${yi} C${m} ${yi}, ${m} ${yd}, ${xd} ${yd} L${xd} ${yd + hd} C${m} ${yd + hd}, ${m} ${yi + hi}, ${xi + nodo} ${yi + hi} Z`, fill: `url(#c${i})` });
+    ns("rect", { x: xd, y: yd, width: nodo, height: Math.max(hd, 3), rx: 4, fill: d.color });
+    const cy = Math.min(yd + hd / 2, H - 22);
+    ns("text", { x: xd + nodo + 14, y: cy - 4, "font-family": "Inter", "font-size": 12, fill: "#5d6070" }, d.nombre);
+    ns("text", { x: xd + nodo + 14, y: cy + 17, "font-family": "Inter", "font-size": 20, "font-weight": 500, "letter-spacing": "-0.03em", fill: "#0c0d12" }, `${d.kg} kg`);
+    ns("text", { x: W, y: cy + 17, "text-anchor": "end", "font-family": "Inter", "font-size": 12, "font-weight": 600, fill: d.color }, `${Math.round((d.v / total) * 100)} %`);
+    yi += hi;
+    yd += hd + hueco;
+  });
+  ns("rect", { x: xi, y: 0, width: nodo, height: H, rx: 5, fill: "#0b3f4c" });
+</script>
+</body>
+</html>

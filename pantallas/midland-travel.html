@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- Midland Travel: el agente que sigue cada cotización hasta que se
+     confirma. El tablero de cotizaciones por etapa; en "En seguimiento", la
+     sugerencia del agente para la que conviene llamar hoy. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #1f75cb; --marca-oscura: #134a85; --marca-suave: #e8f1fb;
+    --g0: #06272b; --g1: #0f766e; --g2: #22c55e; --g3: #fde68a;
+  }
+  .grilla { grid-template-columns: repeat(4, 1fr); }
+
+  /* Cada etapa es un carril. */
+  .carril > * { flex: none; }
+  .carril { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 12px 10px 10px; border-radius: var(--radio); background: rgba(12, 13, 18, 0.035); box-shadow: inset 0 0 0 1px rgba(12, 13, 18, 0.04); overflow: hidden; }
+  .carril-cab { display: flex; align-items: center; gap: 7px; padding: 0 4px; font-size: 13px; font-weight: 600; }
+  .carril-cab .chip { margin-left: auto; }
+  .carril .total { padding: 0 4px 4px; font-size: 24px; font-weight: 500; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .carril .total small { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--tinta-3); margin-right: 4px; }
+
+  .cot { display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border-radius: 16px; background: #fff; box-shadow: var(--sombra); }
+  .cot .arriba { display: flex; align-items: center; gap: 9px; }
+  .destino { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; flex: none; color: #fff; }
+  .destino .ic { width: 15px; height: 15px; }
+  .galapagos { background: linear-gradient(140deg, #5eead4, #0e7490); }
+  .amazonia { background: linear-gradient(140deg, #86efac, #166534); }
+  .andes { background: linear-gradient(140deg, #fcd34d, #c2410c); }
+  .cot b { display: block; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cot .arriba small { display: block; font-size: 11.5px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cot .abajo { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--tinta-2); white-space: nowrap; }
+  .cot .abajo strong { font-size: 13px; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .cot .estado { display: flex; align-items: center; gap: 5px; padding-top: 6px; border-top: 1px solid var(--linea); font-size: 11px; color: var(--tinta-2); white-space: nowrap; overflow: hidden; }
+  .cot .estado .ic { width: 12px; height: 12px; flex: none; }
+  .mas-items { padding: 2px 6px; font-size: 12px; font-weight: 500; color: var(--tinta-3); }
+
+  /* La tarjeta del agente, dentro del carril. */
+  .agente { padding: 13px 13px 12px; border-radius: 18px; display: flex; flex-direction: column; gap: 7px; }
+  .agente .arriba { display: flex; align-items: center; gap: 9px; }
+  .agente .destino { background: rgba(255, 255, 255, 0.2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+  .agente b { font-size: 14px; font-weight: 600; }
+  .agente small { display: block; font-size: 11.5px; color: rgba(255, 255, 255, 0.78); }
+  .agente .monto { margin-top: 2px; font-size: 30px; font-weight: 500; letter-spacing: -0.045em; line-height: 1; }
+  .agente p { font-size: 12px; line-height: 1.42; }
+  .agente .botones { display: flex; gap: 6px; }
+  .agente .botones span { flex: 1; height: 32px; font-size: 12.5px; }
+  .agente .vidrio { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo">
+      <svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 15 C 9 15, 4 11, 4 6 C 4 4, 6 3, 8 3 C 12 3, 15 9, 15 15 Z" fill="#2bb673"/><path d="M15 15 C 15 9, 19 4, 24 4 C 26 4, 27 6, 27 8 C 27 12, 21 15, 15 15 Z" fill="#f7941d"/><path d="M15 15 C 21 15, 26 19, 26 24 C 26 26, 24 27, 22 27 C 18 27, 15 21, 15 15 Z" fill="#1f75cb"/><path d="M15 15 C 15 21, 11 26, 6 26 C 4 26, 3 24, 3 22 C 3 18, 9 15, 15 15 Z" fill="#ef4136"/></svg>
+      Midland Travel
+    </div>
+    <div class="menu"><span>Inicio</span><span class="activo">Cotizaciones</span><span>Reservas</span><span>Clientes</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#fcd34d;--a2:#1f75cb">DC</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Cotizaciones</h1>
+      <p>10 abiertas por USD 80,080 · 2 confirmadas esta semana</p>
+    </div>
+    <div class="der">
+      <div class="segmentado"><span class="activo">Todas</span><span>Galápagos</span><span>Amazonía</span><span>Andes</span></div>
+      <span class="boton negro"><i class="ic ic-plus"></i> Nueva cotización</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="carril">
+      <div class="carril-cab"><span class="punto" style="color:#9a9dab"></span> Nuevas <span class="chip chico">3</span></div>
+      <div class="total"><small>USD</small>27,760</div>
+      <div class="cot"><div class="arriba"><span class="destino galapagos"><i class="ic ic-barco"></i></span><div style="min-width:0"><b>Familia Arriaga</b><small>Quito y Galápagos</small></div></div><div class="abajo"><span>14–21 mar · 4 pax</span><strong>USD 14,140</strong></div><div class="estado"><i class="ic ic-girar"></i> Consultando hoteles · 9 de 12</div></div>
+      <div class="cot"><div class="arriba"><span class="destino amazonia"><i class="ic ic-hoja"></i></span><div style="min-width:0"><b>Grupo Hernández Vela</b><small>Amazonía · Cuyabeno</small></div></div><div class="abajo"><span>3–7 ene · 6 pax</span><strong>USD 5,640</strong></div><div class="estado"><i class="ic ic-archivo"></i> Borrador listo para revisar</div></div>
+      <div class="cot"><div class="arriba"><span class="destino galapagos"><i class="ic ic-barco"></i></span><div style="min-width:0"><b>Sofía Benítez</b><small>Crucero Galápagos, 5 días</small></div></div><div class="abajo"><span>18–22 feb · 2 pax</span><strong>USD 7,980</strong></div><div class="estado"><i class="ic ic-reloj"></i> Esperando respuesta del yate</div></div>
+    </section>
+
+    <section class="carril">
+      <div class="carril-cab"><span class="punto" style="color:var(--marca)"></span> Enviadas <span class="chip chico">4</span></div>
+      <div class="total"><small>USD</small>28,010</div>
+      <div class="cot"><div class="arriba"><span class="destino galapagos"><i class="ic ic-barco"></i></span><div style="min-width:0"><b>Familia Paredes Lucero</b><small>Galápagos · San Cristóbal</small></div></div><div class="abajo"><span>27 dic · 5 pax</span><strong>USD 12,350</strong></div><div class="estado"><i class="ic ic-reloj"></i> Seguimiento · mañana 10:00</div></div>
+      <div class="cot"><div class="arriba"><span class="destino galapagos"><i class="ic ic-barco"></i></span><div style="min-width:0"><b>Camila Salgado</b><small>Galápagos y Mashpi</small></div></div><div class="abajo"><span>6–14 feb · 2 pax</span><strong>USD 9,860</strong></div><div class="estado"><i class="ic ic-reloj"></i> Seguimiento · vie 09:00</div></div>
+      <div class="cot"><div class="arriba"><span class="destino andes"><i class="ic ic-ruta"></i></span><div style="min-width:0"><b>Thomas y Anna Keller</b><small>Avenida de los Volcanes</small></div></div><div class="abajo"><span>20–27 ene · 2 pax</span><strong>USD 4,320</strong></div><div class="estado"><i class="ic ic-reloj"></i> Seguimiento · lun 09:00</div></div>
+      <span class="mas-items">+1 más</span>
+    </section>
+
+    <section class="carril">
+      <div class="carril-cab"><span class="punto" style="color:var(--ambar)"></span> En seguimiento <span class="chip chico">3</span></div>
+      <div class="total"><small>USD</small>24,310</div>
+      <div class="agente">
+        <span class="agente-pill" style="align-self:flex-start;height:24px;font-size:11.5px"><i class="ic ic-chispa"></i> Sugerencia del agente</span>
+        <div class="arriba"><span class="destino"><i class="ic ic-barco"></i></span><div><b>Familia Cordero</b><small>Galápagos · 6 pax</small></div></div>
+        <div class="monto">USD 18,900</div>
+        <p class="suave">Abrieron la propuesta 3 veces ayer. Conviene llamar hoy.</p>
+        <div class="botones"><span class="boton"><i class="ic ic-telefono"></i> Llamar</span><span class="vidrio">Posponer</span></div>
+      </div>
+      <div class="cot"><div class="arriba"><span class="destino amazonia"><i class="ic ic-hoja"></i></span><div style="min-width:0"><b>Gabriela Torres</b><small>Amazonía · Yasuní</small></div></div><div class="abajo"><span>12–16 ene · 3 pax</span><strong>USD 3,270</strong></div><div class="estado"><i class="ic ic-reloj"></i> 2.º recordatorio · lun 14 dic</div></div>
+      <span class="mas-items">+1 más</span>
+    </section>
+
+    <section class="carril">
+      <div class="carril-cab"><span class="punto" style="color:var(--verde-vivo)"></span> Confirmadas <span class="chip chico">2</span></div>
+      <div class="total"><small>USD</small>22,580</div>
+      <div class="cot"><div class="arriba"><span class="destino galapagos"><i class="ic ic-barco"></i></span><div style="min-width:0"><b>Familia Ortiz Vásconez</b><small>Crucero Galápagos, 8 días</small></div></div><div class="abajo"><span>20–27 dic · 4 pax</span><strong>USD 21,600</strong></div><div class="estado" style="color:var(--verde)"><i class="ic ic-check"></i> Pagada · documentos enviados</div></div>
+      <div class="cot"><div class="arriba"><span class="destino andes"><i class="ic ic-ruta"></i></span><div style="min-width:0"><b>Patricia Almeida</b><small>Otavalo y Cotacachi</small></div></div><div class="abajo"><span>8–10 ene · 2 pax</span><strong>USD 980</strong></div><div class="estado" style="color:var(--verde)"><i class="ic ic-check"></i> Anticipo del 30 % recibido</div></div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

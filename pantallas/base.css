@@ -1,0 +1,694 @@
+/* Lo que comparten las pantallas de los agentes (pantallas/<slug>.html), con
+   el estilo de las piezas de producto que circulan en Dribbble y Pinterest:
+   tarjetas blancas grandes y muy redondeadas sobre un fondo gris claro,
+   títulos finos, números enormes, gráficos rayados o de puntos y una tarjeta
+   del agente con un degradé de los colores de la marca y grano.
+   Cada pantalla es un lienzo fijo de 1000 × 625 (16:10) que
+   scripts/pantallas.mjs saca en webp al doble de tamaño. En la web se ve
+   chica (unos 480 px de ancho en la portada), así que lo que tiene que
+   leerse va grande: el título, los números y la tarjeta del agente.
+   Cada pantalla define los colores de su marca: --marca, --marca-oscura,
+   --marca-suave y los del degradé del agente (--g0 a --g3). */
+@font-face {
+  font-family: "Inter";
+  src: url("../public/fonts/Inter-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+:root {
+  --fondo: #ebedf0;
+  --tarjeta: #ffffff;
+  --hueco: #f4f5f7;
+  --tinta: #0c0d12;
+  --tinta-2: #5d6070;
+  --tinta-3: #9a9dab;
+  --linea: rgba(12, 13, 18, 0.07);
+  --linea-2: rgba(12, 13, 18, 0.12);
+  --negro: #111216;
+  --verde: #0f9f4f;
+  --verde-vivo: #22c55e;
+  --verde-suave: #e6f6ec;
+  --rojo: #e5484d;
+  --rojo-suave: #fdeced;
+  --ambar: #f2a20c;
+  --ambar-tinta: #a86400;
+  --ambar-suave: #fff3dc;
+  --radio: 22px;
+  --radio-m: 16px;
+  --radio-s: 11px;
+  --sombra: 0 1px 2px rgba(12, 13, 18, 0.04), 0 6px 16px -8px rgba(12, 13, 18, 0.1);
+  --sombra-flota: 0 1px 2px rgba(12, 13, 18, 0.05), 0 30px 60px -18px rgba(12, 13, 18, 0.34);
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --marca: #2563eb;
+  --marca-oscura: #1e3a8a;
+  --marca-suave: #eef2ff;
+  --g0: #172554;
+  --g1: #1d4ed8;
+  --g2: #60a5fa;
+  --g3: #fdba74;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 1000px;
+  height: 625px;
+  overflow: hidden;
+}
+
+body {
+  font: 450 13.5px/1.4 "Inter", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  color: var(--tinta);
+  background: var(--fondo);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+  font-weight: inherit;
+}
+
+b,
+strong {
+  font-weight: 600;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  letter-spacing: 0;
+}
+
+.gris {
+  color: var(--tinta-2);
+}
+
+.gris-3 {
+  color: var(--tinta-3);
+}
+
+/* --- El armado: barra de arriba, título y la grilla de tarjetas. */
+.app {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 1000px;
+  height: 625px;
+  padding: 18px 22px 20px;
+  overflow: hidden;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  flex: none;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+.logo-marca {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--marca);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 10px -4px color-mix(in srgb, var(--marca) 70%, transparent);
+  flex: none;
+}
+
+.menu {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 22px;
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.menu span {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+
+.menu .activo {
+  color: #fff;
+  background: var(--negro);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.55);
+}
+
+.nav-der {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.redondo {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--tinta);
+  background: var(--tarjeta);
+  box-shadow: var(--sombra);
+  flex: none;
+}
+
+.redondo .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.redondo.chico {
+  width: 30px;
+  height: 30px;
+  background: var(--hueco);
+  box-shadow: none;
+  color: var(--tinta-2);
+}
+
+.redondo.chico .ic {
+  width: 14px;
+  height: 14px;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #fff;
+  background: linear-gradient(140deg, var(--a1, #f59e0b), var(--a2, #ef4444));
+  box-shadow: 0 0 0 2px #fff, var(--sombra);
+  flex: none;
+}
+
+.avatar.chico {
+  width: 28px;
+  height: 28px;
+  font-size: 10.5px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.encabezado {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex: none;
+}
+
+.encabezado .crece {
+  min-width: 0;
+}
+
+.encabezado h1 {
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.encabezado p {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+
+.encabezado .der {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 2px;
+}
+
+.grilla {
+  display: grid;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.crece {
+  flex: 1;
+  min-width: 0;
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recorta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Tarjetas. */
+.tarjeta {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 18px;
+  overflow: hidden;
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+  box-shadow: var(--sombra);
+}
+
+.tarjeta.flota {
+  box-shadow: var(--sombra-flota);
+}
+
+.tarjeta-cab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.tarjeta-cab h2 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.tarjeta-cab .der {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.etiqueta {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--tinta-2);
+}
+
+.num-xl,
+.num-l,
+.num-m {
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.num-xl {
+  font-size: 52px;
+  letter-spacing: -0.05em;
+}
+
+.num-l {
+  font-size: 38px;
+  letter-spacing: -0.045em;
+}
+
+.num-m {
+  font-size: 26px;
+  letter-spacing: -0.035em;
+}
+
+.num-xl small,
+.num-l small,
+.num-m small {
+  font-size: 0.42em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--tinta-3);
+  margin-left: 4px;
+}
+
+.sube {
+  color: var(--verde);
+}
+
+.baja {
+  color: var(--rojo);
+}
+
+/* --- Chips y botones. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--tinta-2);
+  background: var(--hueco);
+}
+
+.chip .ic {
+  width: 12px;
+  height: 12px;
+}
+
+.chip.ok {
+  color: var(--verde);
+  background: var(--verde-suave);
+}
+
+.chip.mal {
+  color: var(--rojo);
+  background: var(--rojo-suave);
+}
+
+.chip.ojo {
+  color: var(--ambar-tinta);
+  background: var(--ambar-suave);
+}
+
+.chip.marca {
+  color: var(--marca-oscura);
+  background: var(--marca-suave);
+}
+
+.chip.negro {
+  color: #fff;
+  background: var(--negro);
+}
+
+.chip.blanco {
+  color: var(--tinta);
+  background: #fff;
+  box-shadow: var(--sombra);
+}
+
+.chip.chico {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+.punto {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 17px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--tinta);
+  background: #fff;
+  box-shadow: var(--sombra);
+}
+
+.boton .ic {
+  width: 15px;
+  height: 15px;
+}
+
+.boton.negro {
+  color: #fff;
+  background: var(--negro);
+  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.boton.marca {
+  color: #fff;
+  background: var(--marca);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--marca) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.boton.chico {
+  height: 30px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+
+/* Un control de opciones con la elegida en negro. */
+.segmentado {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--sombra);
+}
+
+.segmentado span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  color: var(--tinta-2);
+}
+
+.segmentado .activo {
+  color: #fff;
+  background: var(--negro);
+}
+
+/* Un globito sobre un gráfico. */
+.globo {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--tinta-2);
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--linea), 0 8px 20px -6px rgba(12, 13, 18, 0.25);
+}
+
+.globo b {
+  color: var(--tinta);
+}
+
+/* --- La tarjeta del agente: degradé de la marca, brillo y grano. */
+.agente {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  border-radius: var(--radio);
+  background:
+    radial-gradient(55% 75% at 96% 4%, var(--g3) 0%, transparent 62%),
+    radial-gradient(70% 90% at 2% 100%, var(--g0) 0%, transparent 70%),
+    radial-gradient(75% 85% at 55% 70%, var(--g1) 0%, transparent 72%),
+    radial-gradient(60% 70% at 78% 40%, var(--g2) 0%, transparent 70%),
+    var(--g0);
+  box-shadow: 0 1px 2px rgba(12, 13, 18, 0.08), 0 18px 40px -18px color-mix(in srgb, var(--g1) 85%, transparent);
+}
+
+.agente::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.16) 50%, transparent 58%);
+}
+
+.agente::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E") 0 0 / 160px 160px;
+  mix-blend-mode: overlay;
+  opacity: 0.55;
+}
+
+.agente-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.agente-pill .ic {
+  width: 13px;
+  height: 13px;
+}
+
+.agente .suave {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.agente .boton {
+  color: var(--tinta);
+  background: #fff;
+}
+
+/* Barras de progreso en tramos, como en la tarjeta del agente. */
+.tramos {
+  display: flex;
+  gap: 4px;
+}
+
+.tramos i {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.tramos i.apagado {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Rayado: para barras y tramos (el color sale de --c). */
+.rayado {
+  background: repeating-linear-gradient(-45deg, var(--c) 0 2.5px, color-mix(in srgb, var(--c) 30%, #fff) 2.5px 6px);
+}
+
+/* Un documento sobre una mesa con puntitos. */
+.mesa {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radio-m);
+  background-color: var(--hueco);
+  background-image: radial-gradient(rgba(12, 13, 18, 0.09) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+
+.papel {
+  position: relative;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(12, 13, 18, 0.05), 0 18px 40px -16px rgba(12, 13, 18, 0.3);
+}
+
+/* Íconos: una máscara con el dibujo, pintada con el color del texto. */
+.ic {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--i) center / contain no-repeat;
+  mask: var(--i) center / contain no-repeat;
+}
+
+.ic-chispa { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 1.5l2.6 7.9 7.9 2.6-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z'/></svg>"); }
+.ic-check { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6 9 17l-5-5'/></svg>"); }
+.ic-x { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'><path d='M18 6 6 18M6 6l12 12'/></svg>"); }
+.ic-der { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m9 18 6-6-6-6'/></svg>"); }
+.ic-izq { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m15 18-6-6 6-6'/></svg>"); }
+.ic-abajo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>"); }
+.ic-flecha { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12h14M12 5l7 7-7 7'/></svg>"); }
+.ic-buscar { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'><circle cx='11' cy='11' r='7.5'/><path d='m21 21-4.3-4.3'/></svg>"); }
+.ic-campana { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0'/></svg>"); }
+.ic-bajar { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3'/></svg>"); }
+.ic-enviar { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m22 2-7 20-4-9-9-4ZM22 2 11 13'/></svg>"); }
+.ic-ojo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'/><circle cx='12' cy='12' r='3'/></svg>"); }
+.ic-alerta { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9.5'/><path d='M12 7.5v5M12 16.5h.01'/></svg>"); }
+.ic-triangulo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01'/></svg>"); }
+.ic-info { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9.5'/><path d='M12 16v-4.5M12 8h.01'/></svg>"); }
+.ic-archivo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M10 13H8M16 17H8M16 13h-2'/></svg>"); }
+.ic-casa { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m3 9.5 9-7 9 7V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22v-9h6v9'/></svg>"); }
+.ic-paquete { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM12 22V12M3.3 7 12 12l8.7-5M7.5 4.3l9 5.1'/></svg>"); }
+.ic-camion { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14'/><circle cx='17' cy='18' r='2'/><circle cx='7' cy='18' r='2'/></svg>"); }
+.ic-pin { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0'/><circle cx='12' cy='10' r='3'/></svg>"); }
+.ic-calendario { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M8 2v4M16 2v4M3 10h18'/><rect width='18' height='18' x='3' y='4' rx='2'/></svg>"); }
+.ic-reloj { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9.5'/><path d='M12 6.5V12l3.5 2'/></svg>"); }
+.ic-ajustes { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4'/></svg>"); }
+.ic-mas { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><circle cx='12' cy='12' r='2'/><circle cx='19' cy='12' r='2'/><circle cx='5' cy='12' r='2'/></svg>"); }
+.ic-gente { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/><circle cx='9' cy='7' r='4'/></svg>"); }
+.ic-grafico { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3'/></svg>"); }
+.ic-grilla { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='7' height='7' x='3' y='3' rx='1.5'/><rect width='7' height='7' x='14' y='3' rx='1.5'/><rect width='7' height='7' x='14' y='14' rx='1.5'/><rect width='7' height='7' x='3' y='14' rx='1.5'/></svg>"); }
+.ic-lapiz { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21.2 6.8a1 1 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5zM15 5l4 4'/></svg>"); }
+.ic-externo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/></svg>"); }
+.ic-plus { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'><path d='M5 12h14M12 5v14'/></svg>"); }
+.ic-menos { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'><path d='M5 12h14'/></svg>"); }
+.ic-ampliar { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3'/></svg>"); }
+.ic-girar { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5'/></svg>"); }
+.ic-candado { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><rect width='18' height='11' x='3' y='11' rx='2'/><path d='M7 11V7a5 5 0 0 1 10 0v4'/></svg>"); }
+.ic-clip { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.6 5.7l-8.6 8.5a2 2 0 0 1-2.8-2.8l8.5-8.5'/></svg>"); }
+.ic-mensaje { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/></svg>"); }
+.ic-telefono { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7a2 2 0 0 1 1.7 2z'/></svg>"); }
+.ic-hoja { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10ZM2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12'/></svg>"); }
+.ic-recibo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1ZM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11'/></svg>"); }
+.ic-rayo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M4 14a1 1 0 0 1-.8-1.6l9.9-10.2a.5.5 0 0 1 .9.5l-1.9 6A1 1 0 0 0 13 10h7a1 1 0 0 1 .8 1.6l-9.9 10.2a.5.5 0 0 1-.9-.5l1.9-6A1 1 0 0 0 11 14z'/></svg>"); }
+.ic-edificio { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='2' width='16' height='20' rx='2'/><path d='M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01'/></svg>"); }
+.ic-caja { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5 12 12l9-4.5M12 12v9'/></svg>"); }
+.ic-escudo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 13c0 5-3.5 7.5-7.7 8.9a1 1 0 0 1-.7 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1 1 0 0 1 1.4 0C14.4 3.8 16.9 5 19 5a1 1 0 0 1 1 1z'/></svg>"); }
+.ic-mail { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='4' width='20' height='16' rx='2'/><path d='m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7'/></svg>"); }
+.ic-ruta { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='6' cy='19' r='3'/><path d='M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15'/><circle cx='18' cy='5' r='3'/></svg>"); }
+.ic-mundo { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9.5'/><path d='M2.5 12h19M12 2.5a14 14 0 0 1 0 19M12 2.5a14 14 0 0 0 0 19'/></svg>"); }
+.ic-estrella { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 2.5l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.7l-6.1 3.4 1.4-6.8L2.2 9.6l6.9-.8z'/></svg>"); }
+.ic-filtro { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 5h18l-7 8.5V20l-4-2v-4.5z'/></svg>"); }
+.ic-balanza { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3v18M4 21h16M3 7l4-4 4 4M13 7l4-4 4 4M3 7c0 3 1.8 5 4 5s4-2 4-5M13 7c0 3 1.8 5 4 5s4-2 4-5'/></svg>"); }
+.ic-barco { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 21c1.5 0 2.3-1 3.5-1s2 1 3.5 1 2.3-1 3.5-1 2 1 3.5 1 2.3-1 3.5-1 2 1 3.5 1M4 17.5 2.5 12 12 9l9.5 3-1.5 5.5M6 12V7h12v5M9 7V4h6v3'/></svg>"); }
+.ic-tren { --i: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='3' width='16' height='14' rx='3'/><path d='M4 11h16M12 3v8M8 21l1.5-4M16 21l-1.5-4M8.5 15h.01M15.5 15h.01'/></svg>"); }

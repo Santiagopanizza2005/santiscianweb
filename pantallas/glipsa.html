@@ -1,0 +1,162 @@
+<!doctype html>
+<!-- Glipsa: el agente que concilia las facturas de proveedores y
+     transportistas con lo que realmente pasó. Arriba, el mes (facturas por
+     semana, conciliadas y con diferencias) y lo que hay para recuperar;
+     abajo, una factura con su evidencia al lado y las que tienen
+     diferencias. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --marca: #3e4096; --marca-oscura: #2b2d72; --marca-suave: #ecedf8;
+    --g0: #1b1c63; --g1: #3a3fa8; --g2: #12a6e8; --g3: #f68734;
+    --naranja: #f68734;
+  }
+  .grilla { grid-template-columns: 1.42fr 1fr; grid-template-rows: 1fr 1.08fr; }
+
+  /* El mes: el total y las barras por semana. */
+  .mes { flex-direction: row; gap: 18px; }
+  .mes .izq { display: flex; flex-direction: column; width: 170px; flex: none; }
+  .mes .izq .num-xl { margin-top: auto; }
+  .mes .izq p { margin-top: 8px; font-size: 12.5px; color: var(--tinta-2); }
+  .leyenda { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; font-size: 12px; color: var(--tinta-2); }
+  .leyenda span { display: flex; align-items: center; gap: 7px; }
+  .leyenda i { width: 10px; height: 10px; border-radius: 3px; }
+  .semanas { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-items: end; padding-top: 34px; position: relative; }
+  .semana { display: flex; flex-direction: column; align-items: stretch; gap: 3px; height: 100%; justify-content: flex-end; }
+  .semana .dif { border-radius: 7px; background: var(--naranja); }
+  .semana .ok { border-radius: 7px; }
+  .semana small { margin-top: 5px; text-align: center; font-size: 11.5px; color: var(--tinta-3); }
+  .semana.activa small { color: var(--tinta); font-weight: 600; }
+  .semana:not(.activa) .ok, .semana:not(.activa) .dif { opacity: 0.5; }
+  .mes .globo { top: 0; left: 50%; transform: translateX(-30%); }
+
+  /* El agente. */
+  .agente { padding: 18px 20px; display: flex; flex-direction: column; }
+  .agente .num-xl { margin-top: auto; font-size: 50px; }
+  .agente .num-xl small { color: rgba(255, 255, 255, 0.7); font-size: 0.4em; margin: 0 6px 0 0; }
+  .agente p { margin-top: 10px; font-size: 13.5px; }
+  .agente .pie { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .agente .pie .tramos { flex: 1; }
+  .agente .tramos i.n { background: #ffb37a; }
+
+  /* La factura con su evidencia. */
+  .factura .tarjeta-cab { align-items: flex-start; }
+  .factura .prov b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
+  .factura .prov span { font-size: 12.5px; color: var(--tinta-2); }
+  .evidencia { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .fuente { border-radius: 14px; background: var(--hueco); padding: 10px 12px 11px; }
+  .fuente .et { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--tinta-2); }
+  .fuente .et .ic { width: 12px; height: 12px; }
+  .fuente .v { margin-top: 6px; font-size: 22px; font-weight: 500; letter-spacing: -0.035em; line-height: 1; }
+  .fuente small { display: block; margin-top: 5px; font-size: 11.5px; color: var(--tinta-3); }
+  .fuente.mal { background: var(--rojo-suave); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rojo) 45%, transparent); }
+  .fuente.mal .v { color: var(--rojo); }
+  .resultado { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 12px; }
+  .resultado .num-m { color: var(--rojo); }
+  .resultado .num-m + span { font-size: 12.5px; color: var(--tinta-2); line-height: 1.3; }
+
+  /* Las que tienen diferencias. */
+  .lista { display: flex; flex-direction: column; margin-top: 6px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linea); }
+  .item:first-child { border-top: 0; }
+  .item .ini { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+  .item b { display: block; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+  .item small { display: block; font-size: 11.5px; color: var(--tinta-3); }
+  .item .monto { margin-left: auto; text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .item .monto .chip { margin-top: 3px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="logo"><img src="../public/proyectos/logos/glipsa.svg" alt="" style="height:38px"></div>
+    <div class="menu"><span>Operación</span><span class="activo">Facturas</span><span>Proveedores</span><span>Pagos</span></div>
+    <div class="nav-der">
+      <span class="redondo"><i class="ic ic-buscar"></i></span>
+      <span class="redondo"><i class="ic ic-campana"></i></span>
+      <span class="avatar" style="--a1:#a5b4fc;--a2:#3e4096">HV</span>
+    </div>
+  </nav>
+
+  <header class="encabezado">
+    <div class="crece">
+      <h1>Conciliación de facturas</h1>
+      <p>Cada factura contra la orden de servicio, la bitácora de patio y la tarifa pactada.</p>
+    </div>
+    <div class="der">
+      <span class="boton"><i class="ic ic-calendario"></i> Noviembre 2026 <i class="ic ic-abajo" style="width:12px;height:12px;color:var(--tinta-3)"></i></span>
+      <span class="boton negro"><i class="ic ic-bajar"></i> Exportar</span>
+    </div>
+  </header>
+
+  <main class="grilla">
+    <section class="tarjeta mes">
+      <div class="izq">
+        <div class="tarjeta-cab"><h2>Facturas recibidas</h2></div>
+        <div class="num-xl">1,284</div>
+        <p><b style="color:var(--tinta)">92.8 %</b> conciliadas sin que nadie las toque</p>
+        <div class="leyenda">
+          <span><i class="rayado" style="--c:#3e4096"></i> Conciliadas</span>
+          <span><i style="background:var(--naranja)"></i> Con diferencias</span>
+        </div>
+      </div>
+      <div class="semanas">
+        <span class="globo"><b>Sem 4</b> · 31 con diferencias</span>
+        <div class="semana"><div class="dif" style="height:9%"></div><div class="ok rayado" style="--c:#3e4096;height:44%"></div><small>Sem 1</small></div>
+        <div class="semana"><div class="dif" style="height:7%"></div><div class="ok rayado" style="--c:#3e4096;height:58%"></div><small>Sem 2</small></div>
+        <div class="semana"><div class="dif" style="height:10%"></div><div class="ok rayado" style="--c:#3e4096;height:52%"></div><small>Sem 3</small></div>
+        <div class="semana activa"><div class="dif" style="height:13%"></div><div class="ok rayado" style="--c:#3e4096;height:66%"></div><small>Sem 4</small></div>
+        <div class="semana"><div class="dif" style="height:5%"></div><div class="ok rayado" style="--c:#3e4096;height:30%"></div><small>Sem 5</small></div>
+      </div>
+    </section>
+
+    <section class="agente">
+      <div class="fila"><span class="agente-pill"><i class="ic ic-chispa"></i> Agente de conciliación</span></div>
+      <div class="num-xl"><small>MXN</small>184,320</div>
+      <p class="suave">por recuperar en 62 sobrecobros y 14 facturas duplicadas.</p>
+      <div class="pie">
+        <div class="tramos" id="tramos"></div>
+        <span class="boton chico">Revisar</span>
+      </div>
+    </section>
+
+    <section class="tarjeta factura">
+      <div class="tarjeta-cab">
+        <div class="prov"><b>Autotransportes Volcán de Fuego</b><span>Flete Manzanillo → Guadalajara · OS-26-4471</span></div>
+        <div class="der"><span class="chip mal"><span class="punto"></span> Sobrecobro</span></div>
+      </div>
+      <div class="evidencia">
+        <div class="fuente mal"><div class="et"><i class="ic ic-recibo"></i> Factura</div><div class="v num">$28,600</div><small>con 6 h de estadía</small></div>
+        <div class="fuente"><div class="et"><i class="ic ic-reloj"></i> Bitácora de patio</div><div class="v num">1.5 h</div><small>07:42 – 09:12</small></div>
+        <div class="fuente"><div class="et"><i class="ic ic-archivo"></i> Tarifa pactada</div><div class="v num">$23,780</div><small>flete, sin estadía</small></div>
+      </div>
+      <div class="resultado">
+        <div class="num-m">+$4,820</div>
+        <span>de diferencia,<br>tarifa vieja y estadía de más</span>
+        <span class="boton negro chico" style="margin-left:auto">Pedir nota de crédito <i class="ic ic-flecha"></i></span>
+      </div>
+    </section>
+
+    <section class="tarjeta">
+      <div class="tarjeta-cab"><h2>Con diferencias</h2><span class="chip chico">93</span><div class="der"><span class="redondo chico"><i class="ic ic-mas"></i></span></div></div>
+      <div class="lista">
+        <div class="item"><span class="ini" style="background:#fff3dc;color:#a86400">FT</span><div class="crece"><b class="recorta">Fletes Tepextles</b><small class="recorta">Igual a FT-7698, ya pagada</small></div><div class="monto">$41,200<br><span class="chip ojo chico">Duplicada</span></div></div>
+        <div class="item"><span class="ini" style="background:var(--rojo-suave);color:var(--rojo)">GP</span><div class="crece"><b class="recorta">Grúas del Pacífico</b><small class="recorta">4 maniobras, la bitácora dice 2</small></div><div class="monto">$4,930<br><span class="chip mal chico">Sobrecobro</span></div></div>
+        <div class="item"><span class="ini" style="background:var(--marca-suave);color:var(--marca)">FC</span><div class="crece"><b class="recorta">Fumigaciones Costa</b><small class="recorta">Sin orden de servicio</small></div><div class="monto">$4,640<br><span class="chip chico">Sin evidencia</span></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  const tramos = document.getElementById("tramos");
+  for (let i = 0; i < 24; i++) {
+    const t = document.createElement("i");
+    if (i >= 21) t.className = "n";
+    tramos.append(t);
+  }
+</script>
+</body>
+</html>
