@@ -14,10 +14,15 @@
 //   (el día y la hora mezclados con SAL), no del azar: al recargar, se ve
 //   exactamente lo mismo. Cada día esconde entre ~45 y ~70% de sus
 //   horarios, y nunca muestra más de 5 (MAX_POR_DIA); cuanto más cerca
-//   está, más esconde (como si se fuera llenando: hoy y mañana quedan uno o
-//   dos), y más o menos uno de cada 8 días aparece lleno. La fórmula solo
-//   esconde más a medida que el día se acerca: un horario escondido nunca
-//   vuelve a aparecer.
+//   está, más esconde (como si se fuera llenando: hoy y mañana queda uno o
+//   dos). La fórmula solo esconde más a medida que el día se acerca: un
+//   horario escondido no vuelve a aparecer (salvo por lo que sigue).
+// - Pero ningún día hábil queda sin horarios: si la fórmula los esconde
+//   todos, se ve el de número más alto (el último que habría escondido), y
+//   si el descanso con el calendario no deja ninguno, el mejor que no pise
+//   nada del calendario, aunque quede pegado. Un día hábil queda vacío solo
+//   si ya no tiene horas con la anticipación (hoy, a la tarde) o si el
+//   calendario no tiene ni una hora libre entre las 9 y las 19.
 export const ZONA = "America/Argentina/Buenos_Aires";
 /** Minutos que dura un meet. */
 export const DURACION = 60;
@@ -33,8 +38,6 @@ const DIAS_ADELANTE = 21;
 
 // Demanda. Cambiar SAL da otra mezcla (y mueve todo lo escondido).
 const SAL = "ublyo-agenda-1";
-/** Más o menos qué parte de los días aparece llena. */
-const DIAS_LLENOS = 0.12;
 /** Los horarios que muestra un día, como mucho (la agenda guarda lugar para
  *  todos: src/components/Agenda.astro). */
 export const MAX_POR_DIA = 5;
@@ -102,11 +105,11 @@ const mezcla = (texto: string): number => {
 /** El número de cada horario: se ve si llega al umbral de su día. */
 const valor = (fecha: string, hora: number): number => mezcla(`${SAL}|${fecha}|${hora}`);
 
-/** Desde qué valor se ve un horario de ese día (1: ninguno). `habiles`: los
- * días hábiles que faltan (hoy, 0). Depende solo del día y de cuánto falta,
- * no de lo ocupado: lo que se reserva de verdad no destapa otro horario. */
+/** Desde qué valor se ve un horario de ese día. `habiles`: los días hábiles
+ * que faltan (hoy, 0). Depende solo del día y de cuánto falta, no de lo
+ * ocupado: lo que se reserva de verdad no destapa otro horario (salvo si era
+ * el único que le quedaba al día: ver horariosLibres). */
 const umbralDe = (fecha: string, habiles: number): number => {
-  if (mezcla(`${SAL}|lleno|${fecha}`) < DIAS_LLENOS) return 1;
   const base = 0.45 + 0.25 * mezcla(`${SAL}|dia|${fecha}`);
   const cerca = 0.4 * Math.max(0, 1 - habiles / 5);
   // El tope: solo pueden verse los MAX_POR_DIA de valor más alto.
@@ -122,10 +125,11 @@ export const ventana = (ahora: number): [number, number] => [ahora, ahora + (DIA
 /** El último día que se ofrece ("2027-01-05"), en ZONA. */
 export const ultimoDia = (ahora: number): string => aFecha(hoyEnZona(ahora) + (DIAS_ADELANTE - 1) * DIA);
 
-/** Si un meet que empieza ahí deja el descanso con todo lo ocupado. */
-const libre = (inicio: number, ocupado: Bloque[]): boolean => {
-  const desde = inicio - DESCANSO * MINUTO;
-  const hasta = inicio + (DURACION + DESCANSO) * MINUTO;
+/** Si un meet que empieza ahí deja ese descanso (en minutos) con todo lo
+ * ocupado. Con 0, solo que no pise nada. */
+const libre = (inicio: number, ocupado: Bloque[], descanso = DESCANSO): boolean => {
+  const desde = inicio - descanso * MINUTO;
+  const hasta = inicio + (DURACION + descanso) * MINUTO;
   return ocupado.every((b) => b.hasta <= desde || b.desde >= hasta);
 };
 
@@ -142,11 +146,21 @@ export const horariosLibres = (ocupado: Bloque[], ahora: number): number[] => {
     if (i > 0) habiles++;
     const fecha = aFecha(dia);
     const umbral = umbralDe(fecha, habiles);
-    for (const hora of HORAS) {
-      const inicio = aInstante(dia, hora);
-      if (inicio < primero || valor(fecha, hora) < umbral || !libre(inicio, ocupado)) continue;
-      horarios.push(inicio);
+    // Las horas del día que todavía llegan con la anticipación.
+    const horas = HORAS.map((hora) => ({ inicio: aInstante(dia, hora), valor: valor(fecha, hora) })).filter(
+      (h) => h.inicio >= primero,
+    );
+    const libres = horas.filter((h) => libre(h.inicio, ocupado));
+    const visibles = libres.filter((h) => h.valor >= umbral);
+    if (visibles.length) {
+      horarios.push(...visibles.map((h) => h.inicio));
+      continue;
     }
+    // Ningún día hábil vacío: el de número más alto de los libres o, si el
+    // descanso no deja ninguno, de los que no pisan nada del calendario.
+    const reserva = libres.length ? libres : horas.filter((h) => libre(h.inicio, ocupado, 0));
+    const [mejor] = [...reserva].sort((a, b) => b.valor - a.valor);
+    if (mejor) horarios.push(mejor.inicio);
   }
   return horarios;
 };
